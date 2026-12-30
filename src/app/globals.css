@@ -71,7 +71,7 @@ dialog label.check { flex-direction: row; gap: 8px; align-items: center; }
 .inline { display: flex; gap: 8px; align-items: center; }
 .agent { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 760px; flex: 1; }
 .chat { display: flex; flex-direction: column; gap: 10px; flex: 1; }
-.bubble { margin: 0; padding: 10px 14px; border-radius: 12px; max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble { margin: 0; padding: 10px 14px; border-radius: 12px; max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere; flex: none; width: fit-content; }
 .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; }
 .bubble.agent { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
 .bubble.notice { align-self: center; background: #fff4e5; border: 1px solid #f0d2a6; }
