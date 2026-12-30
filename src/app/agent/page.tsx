@@ -67,9 +67,7 @@ export default function Agent() {
           </button>
         </div>
       </div>
-      <p className="notice">
-        <strong>Do not enter sensitive data.</strong> Your messages, files, voice notes, and any records the agent looks up to answer them, are sent to Google’s Gemini API on its free tier, where Google may use them to improve its products. Nothing changes until you press Approve.
-      </p>
+      <p className="muted ai-note">AI answers come from Google Gemini, which may use your messages and files to improve its products. Nothing changes until you press Approve.</p>
       {known && !userId && (
         <p className="muted">
           <Link href="/account">Sign in</Link> to keep your records and chat history.

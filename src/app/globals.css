@@ -137,7 +137,7 @@ button.remove svg { width: 14px; height: 14px; }
 .signin button.forgot { align-self: flex-end; }
 .signin button.swap { align-self: center; text-align: center; }
 .signin button.guest { font-weight: 400; }
-.signin .small { margin: 0; font-size: .8rem; }
+.ai-note { margin: 0; font-size: .8rem; }
 .day { align-self: center; text-align: center; margin: 4px 0 0; font-size: .8rem; color: var(--muted); }
 .when { margin-top: -6px; font-size: .75rem; color: var(--muted); align-self: flex-start; }
 .when.user { align-self: flex-end; }

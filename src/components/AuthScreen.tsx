@@ -110,7 +110,6 @@ export default function AuthScreen() {
           Try it without an account
         </button>
       )}
-      <p className="muted small">Demo app. Do not store sensitive data.</p>
     </main>
   );
 }
