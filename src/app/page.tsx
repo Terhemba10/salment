@@ -1,12 +1,16 @@
 "use client";
-import { AlarmClock, Building2, CalendarCheck, Handshake, Wallet } from "lucide-react";
+import { AlarmClock, ArrowRight, Building2, CircleCheck, Handshake, Wallet } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import DueList from "@/components/DueList";
+import RecordForm, { Editing } from "@/components/RecordForm";
 import Empty from "@/components/Empty";
-import { customerName, dueTodayDeals, greeting, isOpen, money, overdueDeals, pipeline, shortDate, summaryLines, todayISO } from "@/lib/data";
+import { dueTodayDeals, greeting, isOpen, money, overdueDeals, pipeline, summaryLines, todayISO } from "@/lib/data";
 import { useData } from "@/lib/store";
 
 export default function Dashboard() {
   const data = useData();
+  const [editing, setEditing] = useState<Editing>(null);
   if (!data) return <p className="muted">Loading…</p>;
   const overdue = overdueDeals(data);
   const due = [...overdue, ...dueTodayDeals(data)];
@@ -68,22 +72,22 @@ export default function Dashboard() {
         </section>
       </div>
       <section className="card">
-        <h2>Follow-ups due</h2>
+        <div className="due-head">
+          <h2>
+            Follow-ups due <span className="count-badge">{due.length}</span>
+          </h2>
+          <Link href="/today">
+            View all
+            <ArrowRight aria-hidden />
+          </Link>
+        </div>
         {due.length === 0 ? (
-          <Empty icon={CalendarCheck}>Nothing is due. Set a follow-up date on a deal and it will show here.</Empty>
+          <Empty icon={CircleCheck}>You’re all caught up. No follow-ups are due today.</Empty>
         ) : (
-          <ul className="list">
-            {due.map((d) => (
-              <li key={d.id}>
-                <Link href="/today">{d.name}</Link>
-                <span className="muted">
-                  {d.followUpDate < today ? <span className="overdue date">{shortDate(d.followUpDate)}</span> : <strong>Due today</strong>} {customerName(data, d.customerId)} {d.nextStep && `· ${d.nextStep}`}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <DueList data={data} deals={due.slice(0, 5)} today={today} open={(id) => setEditing({ kind: "deal", id })} />
         )}
       </section>
+      <RecordForm data={data} editing={editing} onClose={() => setEditing(null)} />
     </>
   );
 }

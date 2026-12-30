@@ -342,3 +342,38 @@ button.theme { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border-rad
 .sheet-logo { display: block; max-width: 180px; max-height: 80px; margin-bottom: 8px; }
 .target h2 { margin-top: 0; }
 .target progress { width: 100%; height: 12px; accent-color: var(--accent-fill); }
+/* Follow-ups due on the dashboard */
+.due-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.due-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.due-head a { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-label); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.due-head a svg { width: 16px; height: 16px; }
+.count-badge { min-width: 24px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: var(--text-label); text-align: center; }
+.due-list { list-style: none; margin: 0; padding: 0; }
+.due-list li { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: start; padding: 12px 10px; border-bottom: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; }
+.due-list li:last-child { border-bottom: 0; }
+.due-list li:hover { background: var(--subtle); }
+.due-list li:hover .avatar { background: var(--card); }
+.due-list .avatar svg { width: 16px; height: 16px; }
+.due-main { overflow-wrap: anywhere; }
+.due-main p { margin: 0; }
+button.due-open, button.due-open:hover:not(:disabled) { display: inline; border: 0; padding: 0; background: none; font-weight: 700; text-align: left; margin-right: 6px; }
+button.due-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-sm); }
+button.due-open:focus-visible { outline: none; }
+button.due-open:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.due-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.badge.late { --tone: #9b1c1c; --tone-bg: #fbe5e5; }
+.badge.now { --tone: #7a4b00; --tone-bg: #fcefd4; }
+:root[data-theme="dark"] .badge.late { --tone: #ffaaa3; --tone-bg: #411f20; }
+:root[data-theme="dark"] .badge.now { --tone: #f2c26b; --tone-bg: #3a2c12; }
+.due-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-self: start; }
+.due-actions > * { position: relative; z-index: 1; }
+.due-actions button, .due-actions .button { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; font-size: var(--text-label); background: var(--card); text-decoration: none; }
+.due-actions svg { width: 15px; height: 15px; }
+.due-actions form { display: flex; gap: 8px; }
+.due-actions input { padding: 3px 8px; font-size: var(--text-label); min-width: 0; }
+@media (max-width: 720px) {
+  .due-list li { border: 1px solid var(--line); margin-top: 10px; padding: 12px; }
+  .due-list li:last-child { border-bottom: 1px solid var(--line); }
+  .due-side { grid-column: 2 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .due-actions { grid-column: 1 / -1; }
+}

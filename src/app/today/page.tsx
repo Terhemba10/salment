@@ -4,10 +4,9 @@ import { useState } from "react";
 import Empty from "@/components/Empty";
 import RecordForm, { Editing } from "@/components/RecordForm";
 import { customerName, dueTodayDeals, isValidDate, overdueDeals, shortDate, todayISO, upcomingDeals } from "@/lib/data";
-import { commit, useData } from "@/lib/store";
+import { setFollowUp as save } from "@/lib/follow";
+import { useData } from "@/lib/store";
 import { Data, Deal } from "@/lib/types";
-
-const save = (deal: Deal, followUpDate: string) => commit([{ op: "save", kind: "deal", record: { ...deal, followUpDate } }]);
 
 function FollowUp({ data, deal, open }: { data: Data; deal: Deal; open: () => void }) {
   function move(e: React.FormEvent<HTMLFormElement>) {

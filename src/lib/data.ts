@@ -111,6 +111,9 @@ export function initials(name: string): string {
   return (first(own[0]) + (own.length > 1 ? first(own.at(-1)) : "")).toUpperCase();
 }
 
+/** Whole days from one YYYY-MM-DD to a later one. */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
 /** YYYY-MM-DD a number of days after another. */
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { runTool, type Proposal } from "../src/lib/agent-tools";
 import { parseChatRequest } from "../src/lib/chat-request";
 import { planImport, toCsv } from "../src/lib/csv";
-import { addDays, applyChanges, greeting, initials, shortDate, summaryLines, todayISO, withWonDate, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
+import { addDays, applyChanges, greeting, initials, shortDate, summaryLines, daysBetween, todayISO, withWonDate, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
 import { exampleData } from "../src/lib/examples";
 import { MAX_NOTES, MAX_RECORD_BYTES, notesOf, withNote } from "../src/lib/notes";
 import { draftRequest, mailtoUrl, parseDraftRequest, splitDraft, whatsappUrl } from "../src/lib/draft";
@@ -334,4 +334,11 @@ test("saved business details are checked before use", () => {
 test("target progress over one or more months", () => {
   assert.deepEqual(targetProgress(2500, 10_000, 1), { goal: 10_000, percent: 25, left: 7500 });
   assert.deepEqual(targetProgress(40_000, 10_000, 3), { goal: 30_000, percent: 133, left: 0 });
+});
+
+test("days overdue counts whole days across months and years", () => {
+  assert.equal(daysBetween("2026-12-28", "2026-12-31"), 3);
+  assert.equal(daysBetween("2026-12-31", "2027-01-01"), 1);
+  assert.equal(daysBetween("2026-03-07", "2026-03-09"), 2);
+  assert.equal(daysBetween("2026-05-05", "2026-05-05"), 0);
 });
