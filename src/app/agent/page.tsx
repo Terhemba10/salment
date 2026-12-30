@@ -1,5 +1,6 @@
 "use client";
-import { Check, SquarePen, X } from "lucide-react";
+import { CalendarClock, ChartColumn, Check, SquarePen, UserPlus, X } from "lucide-react";
+import Image from "next/image";
 import { Fragment, useEffect } from "react";
 import DraftEditor from "@/components/DraftEditor";
 import { answer, editDraft, Item, resetChat, send, useChat } from "@/lib/agent-chat";
@@ -8,7 +9,12 @@ import { dayLabel, timeLabel } from "@/lib/when";
 import Composer from "./composer";
 import History from "./history";
 
-const SUGGESTIONS = ["Summarise the pipeline", "Which follow-ups are overdue?", "Add a customer called Example Print Shop with a contact Example Pat Lee"];
+// Each example is sent exactly as written.
+const SUGGESTIONS = [
+  ["Summarise the pipeline", ChartColumn],
+  ["Which follow-ups are overdue?", CalendarClock],
+  ["Add a customer called Example Print Shop with a contact Example Pat Lee", UserPlus],
+] as const;
 
 function ProposalCard({ item }: { item: Extract<Item, { type: "proposal" }> }) {
   const { proposal, status } = item;
@@ -86,12 +92,17 @@ export default function Agent() {
       )}
       <div className="chat" aria-live="polite">
         {items.length === 0 && (
-          <div className="suggestions">
-            {SUGGESTIONS.map((s) => (
-              <button key={s} onClick={() => void send(s)}>
-                {s}
-              </button>
-            ))}
+          <div className="welcome">
+            <Image src="/logo.svg" alt="" width={64} height={64} />
+            <p>Ask about your customers and deals, or tell me what to change. I show every change for your approval first.</p>
+            <div className="suggestions">
+              {SUGGESTIONS.map(([s, Icon]) => (
+                <button key={s} onClick={() => void send(s)}>
+                  <Icon aria-hidden />
+                  <span>{s}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {items.map((item, i) => {

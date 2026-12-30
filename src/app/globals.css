@@ -159,8 +159,15 @@ dialog label.check { flex-direction: row; gap: 8px; align-items: center; font-si
 .bubble.user { align-self: flex-end; background: var(--accent-fill); color: var(--on-fill); }
 .bubble.agent { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
 .bubble.notice { align-self: center; background: var(--notice); border: 1px solid var(--notice-line); }
-.suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
-.suggestions button { text-align: left; }
+.welcome { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; width: 100%; padding: 8px 0; }
+.welcome p { margin: 0; max-width: 420px; }
+.suggestions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
+.suggestions button { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 10px; padding: var(--pad); border-radius: var(--radius); text-align: left; }
+.suggestions .lucide { color: var(--accent); }
+@media (max-width: 720px) {
+  .suggestions { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .suggestions button { flex-direction: row; align-items: center; padding: 12px 14px; }
+}
 .proposal { border-color: var(--accent); overflow-wrap: anywhere; }
 .proposal.destructive { border-color: var(--danger); }
 .proposal dl { margin: 0 0 10px; }
