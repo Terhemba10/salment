@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import Link from "next/link";
 import { answer, Item, resetChat, send, useChat } from "@/lib/agent-chat";
 import { useAccount } from "@/lib/store";
+import { dayLabel, timeLabel } from "@/lib/when";
 import Composer from "./composer";
 import History from "./history";
 
@@ -84,15 +85,21 @@ export default function Agent() {
             ))}
           </div>
         )}
-        {items.map((item, i) =>
-          item.type === "proposal" ? (
-            <ProposalCard key={i} item={item} />
-          ) : (
-            <p key={i} className={`bubble ${item.type}`}>
-              {item.text}
-            </p>
-          ),
-        )}
+        {items.map((item, i) => {
+          const day = item.at && dayLabel(item.at);
+          const before = items[i - 1]?.at;
+          return (
+            <Fragment key={i}>
+              {day && (!before || dayLabel(before) !== day) && <p className="day">{day}</p>}
+              {item.type === "proposal" ? <ProposalCard item={item} /> : <p className={`bubble ${item.type}`}>{item.text}</p>}
+              {item.at && item.type !== "notice" && (
+                <time className={`when ${item.type}`} dateTime={item.at}>
+                  {timeLabel(item.at)}
+                </time>
+              )}
+            </Fragment>
+          );
+        })}
         {busy && !waiting && <p className="bubble agent muted">Working…</p>}
         <div ref={end} />
       </div>

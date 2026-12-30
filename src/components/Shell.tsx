@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useAccount } from "@/lib/store";
+import AuthScreen from "./AuthScreen";
 
 const PAGES = [
   ["/", "Dashboard"],
@@ -17,7 +18,15 @@ const PAGES = [
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const { userId, email, problem } = useAccount();
+  const { known, userId, email, problem, guest, recovering } = useAccount();
+  if (!known)
+    return (
+      <div className="signin">
+        <Image src="/logo.svg" alt="Salment is loading" width={72} height={72} priority />
+      </div>
+    );
+  // The sign-in screen stands alone, without the menu.
+  if (recovering || (!userId && (!guest || path === "/account"))) return <AuthScreen />;
   return (
     <div className="shell">
       <header className="topbar">

@@ -9,9 +9,11 @@ import { commit, getData, onUserChange, ready } from "./store";
 import { supabase } from "./supabase";
 import { MAX_MESSAGE_LENGTH } from "./types";
 
-export type Item =
+// `at` is when it was said. Chats saved before times were recorded do not have it.
+export type Item = { at?: string } & (
   | { type: "user" | "agent" | "notice"; text: string }
-  | { type: "proposal"; proposal: Proposal; status: "pending" | "saved" | "cancelled" | "stale" };
+  | { type: "proposal"; proposal: Proposal; status: "pending" | "saved" | "cancelled" | "stale" }
+);
 
 type State = { items: Item[]; busy: boolean; waiting: boolean };
 
@@ -27,7 +29,7 @@ function set(next: Partial<State>) {
   state = { ...state, ...next };
   listeners.forEach((l) => l());
 }
-const add = (item: Item) => set({ items: [...state.items, item] });
+const add = (item: Item) => set({ items: [...state.items, { ...item, at: new Date().toISOString() }] });
 
 export const useChat = () =>
   useSyncExternalStore(
@@ -68,7 +70,7 @@ async function saveChat() {
 }
 
 export async function listChats(): Promise<SavedChat[]> {
-  const { data, error } = await supabase.from("chats").select("id,title,updated_at").order("updated_at", { ascending: false }).limit(30);
+  const { data, error } = await supabase.from("chats").select("id,title,updated_at").order("updated_at", { ascending: false }).limit(100);
   if (error) throw new Error("Your history could not be loaded. Please try again.");
   return data;
 }

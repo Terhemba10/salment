@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { deleteChat, listChats, openChat, SavedChat } from "@/lib/agent-chat";
+import { dayLabel, timeLabel } from "@/lib/when";
 
 /** Earlier chats saved in this account. */
 export default function History({ busy }: { busy: boolean }) {
@@ -38,21 +39,24 @@ export default function History({ busy }: { busy: boolean }) {
           )}
           {!chats && !problem && <p className="muted">Loading…</p>}
           {chats?.length === 0 && <p className="muted">No earlier chats yet.</p>}
-          {chats?.map((c) => (
-            <div key={c.id} className="entry">
-              <button disabled={busy} onClick={() => void run(async () => (await openChat(c.id), setOpen(false)))}>
-                <span>{c.title}</span>
-                <span className="muted">{new Date(c.updated_at).toLocaleString()}</span>
-              </button>
-              <button
-                className="danger"
-                disabled={busy}
-                aria-label={`Delete chat: ${c.title}`}
-                onClick={() => confirm("Delete this chat from your history?") && void run(async () => (await deleteChat(c.id), await refresh()))}
-              >
-                ✕
-              </button>
-            </div>
+          {chats?.map((c, i) => (
+            <Fragment key={c.id}>
+              {(i === 0 || dayLabel(chats[i - 1].updated_at) !== dayLabel(c.updated_at)) && <p className="day">{dayLabel(c.updated_at)}</p>}
+              <div className="entry">
+                <button disabled={busy} onClick={() => void run(async () => (await openChat(c.id), setOpen(false)))}>
+                  <span>{c.title}</span>
+                  <span className="muted">{timeLabel(c.updated_at)}</span>
+                </button>
+                <button
+                  className="danger"
+                  disabled={busy}
+                  aria-label={`Delete chat: ${c.title}`}
+                  onClick={() => confirm("Delete this chat from your history?") && void run(async () => (await deleteChat(c.id), await refresh()))}
+                >
+                  ✕
+                </button>
+              </div>
+            </Fragment>
           ))}
         </div>
       )}

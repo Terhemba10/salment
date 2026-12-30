@@ -10,8 +10,9 @@ import { Change, Data, Kind } from "./types";
 const KEY = "salment:v1";
 const KINDS: Kind[] = ["customer", "contact", "deal"];
 
-export type Account = { known: boolean; userId: string; email: string; problem: string };
-const unknown: Account = { known: false, userId: "", email: "", problem: "" };
+export type Account = { known: boolean; userId: string; email: string; problem: string; guest: boolean; recovering: boolean };
+const unknown: Account = { known: false, userId: "", email: "", problem: "", guest: false, recovering: false };
+const GUEST = "salment:guest"; // set when a visitor chooses to try Salment without an account
 
 let account = unknown;
 let cache: Data | null = null;
@@ -71,7 +72,14 @@ function switchTo(userId: string, email: string) {
   if (account.known && userId === account.userId) return;
   const changed = account.known;
   generation++;
-  account = { known: true, userId, email, problem: "" };
+  let guest = false;
+  try {
+    if (userId) localStorage.removeItem(GUEST);
+    else guest = localStorage.getItem(GUEST) === "1";
+  } catch {
+    // storage blocked: the sign-in screen is simply shown again next visit
+  }
+  account = { known: true, userId, email, problem: "", guest, recovering: false };
   cache = userId ? null : loadLocal();
   if (changed) userListeners.forEach((l) => l());
   emit();
@@ -80,7 +88,13 @@ function switchTo(userId: string, email: string) {
 
 if (typeof window !== "undefined") {
   // Deferred: calling the database from inside this callback can lock up the sign-in library.
-  supabase.auth.onAuthStateChange((_event, session) => setTimeout(() => switchTo(session?.user.id ?? "", session?.user.email ?? ""), 0));
+  supabase.auth.onAuthStateChange((event, session) =>
+    setTimeout(() => {
+      switchTo(session?.user.id ?? "", session?.user.email ?? "");
+      // The visitor came from a "forgot password" email: ask for the new password.
+      if (event === "PASSWORD_RECOVERY") setRecovering(true);
+    }, 0),
+  );
   // Pick up changes made on another device when the visitor comes back.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && account.userId) void queue.then(pull);
@@ -91,6 +105,21 @@ if (typeof window !== "undefined") {
       emit();
     }
   });
+}
+
+export function setRecovering(recovering: boolean) {
+  account = { ...account, recovering };
+  emit();
+}
+
+export function continueAsGuest() {
+  try {
+    localStorage.setItem(GUEST, "1");
+  } catch {
+    // storage blocked: still let them in for this visit
+  }
+  account = { ...account, guest: true };
+  emit();
 }
 
 export function getData(): Data {
