@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { findByName, isValidDate, listOf, newId } from "@/lib/data";
 import { commit, getData } from "@/lib/store";
+import Notes from "./Notes";
 import { Contact, Customer, Data, Deal, Kind, STAGES, STATUSES } from "@/lib/types";
 
 export type Editing = { kind: Kind; id?: string } | null;
@@ -33,7 +34,7 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
     if (findByName(listOf(getData(), kind), name).some((r) => r.id !== id)) return setError(`A ${kind} with that name already exists.`);
     const base = { id: id ?? newId(), name };
     if (kind === "customer") {
-      commit([{ op: "save", kind, record: { ...base, status: get("status") as Customer["status"], industry: get("industry") } }]);
+      commit([{ op: "save", kind, record: { ...base, status: get("status") as Customer["status"], industry: get("industry"), notes: getData().customers.find((c) => c.id === id)?.notes } }]);
     } else if (kind === "contact") {
       commit([{ op: "save", kind, record: { ...base, email: get("email"), phone: get("phone"), jobTitle: get("jobTitle"), customerIds: all("customerIds") } }]);
     } else {
@@ -144,6 +145,7 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
           <button className="primary">Save</button>
         </div>
       </form>
+      {kind === "customer" && old && <Notes key={id} customer={old as Customer} />}
     </dialog>
   );
 }

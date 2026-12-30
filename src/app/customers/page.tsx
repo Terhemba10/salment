@@ -15,6 +15,7 @@ export default function Customers() {
           { label: "Industry", value: (id) => of(id).industry },
           { label: "Contacts", value: (id) => data.contacts.filter((c) => c.customerIds.includes(id)).map((c) => c.name).join(", ") },
           { label: "Deals", value: (id) => data.deals.filter((d) => d.customerId === id).map((d) => d.name).join(", ") },
+          { label: "Notes", value: (id) => of(id).notes?.length || "" },
           { label: "Total deal value", value: (id) => money(customerTotal(data, id), data.currency) },
         ];
       }}

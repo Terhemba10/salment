@@ -1,7 +1,8 @@
 // Runs the agent's tools against the visitor's records, in the browser.
 // Read tools answer at once; write tools only return a proposal for the visitor to approve.
 import { contactNames, customerName, customerTotal, dueTodayDeals, findByName, isValidDate, money, newId, norm, overdueDeals, pipeline, todayISO } from "./data";
-import { Change, Contact, Customer, Data, Deal, Kind, STAGES, STATUSES } from "./types";
+import { localStamp, MAX_NOTE_LENGTH, notesOf, withNote } from "./notes";
+import { Change, Contact, Customer, Data, Deal, Kind, NOTE_TYPES, STAGES, STATUSES } from "./types";
 
 export type Args = Record<string, unknown>;
 export type Field = { label: string; before?: string; after: string };
@@ -117,6 +118,27 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
       const dueToday = dueTodayDeals(data, today);
       return { result: { today, overdue: list.length, overdue_deals: list.slice(0, 30).map(readDeal), due_today: dueToday.length, due_today_deals: dueToday.slice(0, 30).map(readDeal) } };
     }
+    case "read_notes": {
+      const customer = one(data.customers, required(args, "customer_name"), "customer");
+      const notes = notesOf(customer).map((n) => ({ when: localStamp(new Date(n.at)).replace("T", " "), type: n.type, text: n.text }));
+      return { result: { customer: customer.name, notes } };
+    }
+    case "add_note": {
+      const old = one(data.customers, required(args, "customer_name"), "customer");
+      const type = option(args, "type", NOTE_TYPES) ?? fail("type is required: Call, Visit or Message");
+      const text = required(args, "text");
+      if (text.length > MAX_NOTE_LENGTH) return fail(`A note can be up to ${MAX_NOTE_LENGTH} characters. Make it shorter.`);
+      const given = str(args, "when");
+      const when = given ? new Date(given) : new Date();
+      if (Number.isNaN(when.getTime())) return fail("when must be YYYY-MM-DDTHH:MM");
+      const id = newId();
+      const record = withNote(old, { id, at: when.toISOString(), type, text });
+      if (!record.notes!.some((n) => n.id === id)) return fail("The notes are full and this one is older than all of them.");
+      const rows: [string, string][] = [["Customer", old.name], ["Kind", type], ["When", given ? localStamp(when).replace("T", " ") : "Now"], ["Note", text]];
+      const dropped = (old.notes?.length ?? 0) + 1 - record.notes!.length;
+      if (dropped > 0) rows.push(["Oldest notes removed to make room", String(dropped)]);
+      return { proposal: { title: `Add a note to "${old.name}"`, sections: [{ heading: "New note", fields: added(rows) }], changes: [{ op: "save", kind: "customer", record }] } };
+    }
     case "add_customer": {
       const record: Customer = { id: newId(), name: required(args, "name"), status: option(args, "status", STATUSES) ?? "Lead", industry: str(args, "industry") ?? "" };
       unused(data.customers, record.name, "customer");
@@ -191,6 +213,7 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
       if (type === "customer") {
         const r = one(data.customers, recordName, type);
         [id, rows] = [r.id, describeCustomer(r)];
+        if (r.notes?.length) rows.push(["Notes", `${r.notes.length} (removed with the customer)`]);
       } else if (type === "contact") {
         const r = one(data.contacts, recordName, type);
         [id, rows] = [r.id, describeContact(data, r)];

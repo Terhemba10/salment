@@ -5,6 +5,7 @@ import { parseChatRequest } from "../src/lib/chat-request";
 import { planImport, toCsv } from "../src/lib/csv";
 import { addDays, applyChanges, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
 import { exampleData } from "../src/lib/examples";
+import { MAX_NOTES, MAX_RECORD_BYTES, notesOf, withNote } from "../src/lib/notes";
 import { BUDGET_MS, failureMessage, withFallback } from "../src/lib/model-fallback";
 import { checkLimit, PER_MINUTE } from "../src/lib/rate-limit";
 
@@ -154,4 +155,30 @@ test("next 7 days: after today, open deals only, soonest first", () => {
   data.deals = [0, 1, 7, 8].map((n) => ({ ...data.deals[0], id: `d${n}`, followUpDate: addDays(today, n) }));
   data.deals.push({ ...data.deals[0], id: "won", stage: "Won", followUpDate: addDays(today, 2) });
   assert.deepEqual(upcomingDeals(data, today).map((d) => d.id), ["d1", "d7"]);
+});
+
+const note = (n: number, text = `note ${n}`) => ({ id: `n${n}`, at: new Date(Date.UTC(2027, 0, 1, 0, n)).toISOString(), type: "Call" as const, text });
+
+test("notes keep the latest 30, cut to 300 characters, and stay under the record limit", () => {
+  let c = exampleData().customers[0];
+  for (let i = 0; i < 35; i++) c = withNote(c, note(i));
+  assert.equal(c.notes!.length, MAX_NOTES);
+  assert.equal(notesOf(c)[0].id, "n34");
+  assert.equal(withNote(c, note(40, "x".repeat(500))).notes!.at(-1)!.text.length, 300);
+  for (let i = 50; i < 90; i++) c = withNote(c, note(i, "\u6f22".repeat(300)));
+  assert.ok(new TextEncoder().encode(JSON.stringify(c)).length <= MAX_RECORD_BYTES);
+});
+
+test("agent: a note is only proposed; editing a customer keeps notes", () => {
+  const data = exampleData();
+  const before = JSON.stringify(data);
+  const p = propose("add_note", { customer_name: "Example Bakery Co.", type: "call", text: "Asked to ring back" }, data);
+  assert.equal(JSON.stringify(data), before);
+  const saved = applyChanges(data, p.changes);
+  assert.ok(parseData(saved));
+  const edited = applyChanges(saved, propose("update_customer", { name: "Example Bakery Co.", status: "On hold" }, saved).changes);
+  assert.equal(edited.customers[0].notes!.length, 1);
+  const read = runTool(edited, "read_notes", { customer_name: "Example Bakery Co." });
+  assert.ok("result" in read && JSON.stringify(read.result).includes("Asked to ring back"));
+  error("add_note", { customer_name: "Example Bakery Co.", type: "Call", text: "x".repeat(301) });
 });

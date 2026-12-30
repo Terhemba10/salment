@@ -6,7 +6,10 @@ export type Stage = (typeof STAGES)[number];
 export type Status = (typeof STATUSES)[number];
 export type Currency = (typeof CURRENCIES)[number];
 
-export type Customer = { id: string; name: string; status: Status; industry: string };
+export const NOTE_TYPES = ["Call", "Visit", "Message"] as const;
+export type NoteType = (typeof NOTE_TYPES)[number];
+export type Note = { id: string; at: string; type: NoteType; text: string }; // at is an ISO date and time
+export type Customer = { id: string; name: string; status: Status; industry: string; notes?: Note[] };
 export type Contact = { id: string; name: string; email: string; phone: string; jobTitle: string; customerIds: string[] };
 export type Deal = {
   id: string;

@@ -148,3 +148,8 @@ button.remove svg { width: 14px; height: 14px; }
 .panel .entry { display: flex; gap: 4px; align-items: center; }
 .panel .entry button:first-child { flex: 1; min-width: 0; text-align: left; border: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .panel p { margin: 8px; }
+.notes { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+.notes form textarea { resize: vertical; width: 100%; }
+.note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.notes button.link { align-self: flex-start; font-weight: 400; font-size: .85rem; }
+button.link.danger { color: var(--danger); }

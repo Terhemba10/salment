@@ -1,4 +1,5 @@
 // Pure data logic: no browser APIs, so it can be tested on its own.
+import { validNotes } from "./notes";
 import { Change, Contact, CURRENCIES, Customer, Data, Deal, Kind, STAGES, STATUSES } from "./types";
 
 export const newId = () => crypto.randomUUID();
@@ -117,7 +118,7 @@ export function parseData(raw: unknown): Data | null {
   const ids = (v: unknown) => Array.isArray(v) && v.every(str);
   if (!d || !Array.isArray(d.customers) || !Array.isArray(d.contacts) || !Array.isArray(d.deals)) return null;
   const ok =
-    d.customers.every((c: Customer) => c && str(c.id) && str(c.name) && STATUSES.includes(c.status) && str(c.industry)) &&
+    d.customers.every((c: Customer) => c && str(c.id) && str(c.name) && STATUSES.includes(c.status) && str(c.industry) && validNotes(c.notes)) &&
     d.contacts.every((c: Contact) => c && str(c.id) && str(c.name) && str(c.email) && str(c.phone) && str(c.jobTitle) && ids(c.customerIds)) &&
     d.deals.every(
       (x: Deal) =>
