@@ -159,3 +159,27 @@ button.link.danger { color: var(--danger); }
 .draft-editor label { display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
 .draft-editor textarea { resize: vertical; width: 100%; }
 .draft-editor p { margin: 0; }
+.quote-form { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.quote-form label { display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
+.quote-form fieldset { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.quote-form fieldset .wide { flex: 1 1 240px; }
+.quote-form fieldset input[type="number"] { width: 130px; }
+/* The sheet is paper: always white with dark text. */
+.sheet { background: #fff; color: #17202e; border: 1px solid var(--line); border-radius: 12px; padding: 32px; max-width: 760px; overflow-wrap: anywhere; }
+.sheet header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; border-bottom: 2px solid #17202e; margin-bottom: 16px; }
+.sheet h2 { font-size: 1.3rem; }
+.sheet-dates { text-align: right; }
+.sheet-dates p { margin: 0 0 8px; }
+.pre { white-space: pre-wrap; }
+.sheet .num { text-align: right; overflow-wrap: normal; }
+.sheet th, .sheet tfoot th { color: #17202e; }
+@media (max-width: 720px) { .sheet { padding: 16px 12px; font-size: .85rem; } }
+@media print {
+  @page { margin: 16mm; }
+  body { background: #fff; color: #17202e; }
+  .nav, .topbar, .scrim, .no-print, main > :not(.sheet) { display: none !important; }
+  .shell { display: block; min-height: 0; }
+  main { display: block; padding: 0; }
+  .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; font-size: 11pt; }
+  .sheet tr { break-inside: avoid; }
+}

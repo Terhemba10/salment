@@ -137,6 +137,9 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
             <Link className="button" href={`/draft?deal=${encodeURIComponent(id)}`}>
               Draft message
             </Link>
+            <Link className="button" href={`/quote?deal=${encodeURIComponent(id)}`}>
+              Make quote
+            </Link>
           </div>
         )}
         {error && <p className="error" role="alert">{error}</p>}

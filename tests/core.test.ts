@@ -7,6 +7,7 @@ import { addDays, applyChanges, dueTodayDeals, upcomingDeals, emptyData, ownReco
 import { exampleData } from "../src/lib/examples";
 import { MAX_NOTES, MAX_RECORD_BYTES, notesOf, withNote } from "../src/lib/notes";
 import { draftRequest, mailtoUrl, parseDraftRequest, splitDraft, whatsappUrl } from "../src/lib/draft";
+import { emptyLine, lineTotal, missing, quoteTotal, validUntil, type Quote } from "../src/lib/quote";
 import { BUDGET_MS, failureMessage, withFallback } from "../src/lib/model-fallback";
 import { checkLimit, PER_MINUTE } from "../src/lib/rate-limit";
 
@@ -204,4 +205,14 @@ test("draft links encode the text and never guess a country code", () => {
   assert.equal(mailtoUrl("a@b.com?bcc=x@y.com", "S", "B"), "mailto:?subject=S&body=B");
   assert.equal(mailtoUrl("a@b.com", "S", "B"), "mailto:a@b.com?subject=S&body=B");
   assert.deepEqual(splitDraft("Subject: Hello\n\nHi there", "Email"), { subject: "Hello", text: "Hi there" });
+});
+
+test("quotes add up only what was typed, with no invented price or tax", () => {
+  assert.equal(emptyLine().price, "");
+  assert.equal(lineTotal({ description: "a", quantity: "2", price: "" }), null);
+  const quote: Quote = { business: "B", contact: "C", date: "2027-01-31", validDays: "30", lines: [{ description: "a", quantity: "3", price: "0.1" }, { description: "b", quantity: "1", price: "100" }, emptyLine()] };
+  assert.equal(quoteTotal(quote), 100.3);
+  assert.equal(validUntil(quote), "2027-03-02");
+  assert.deepEqual(missing(quote), []);
+  assert.ok(missing({ ...quote, lines: [emptyLine("no price")] }).length > 0);
 });
