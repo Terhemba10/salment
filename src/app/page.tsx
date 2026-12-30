@@ -1,5 +1,7 @@
 "use client";
+import { AlarmClock, Building2, CalendarCheck, Handshake, Wallet } from "lucide-react";
 import Link from "next/link";
+import Empty from "@/components/Empty";
 import { customerName, dueTodayDeals, greeting, isOpen, money, overdueDeals, pipeline, shortDate, summaryLines, todayISO } from "@/lib/data";
 import { useData } from "@/lib/store";
 
@@ -33,13 +35,16 @@ export default function Dashboard() {
       <div className="overview">
         <div className="stats">
           {[
-            ["Open pipeline", money(openTotal, data.currency), lines.pipeline],
-            ["Open deals", open.length, lines.open],
-            ["Overdue follow-ups", overdue.length, lines.overdue],
-            ["Customers", data.customers.length, lines.customers],
-          ].map(([label, value, line]) => (
+            { label: "Open pipeline", Icon: Wallet, value: money(openTotal, data.currency), line: lines.pipeline },
+            { label: "Open deals", Icon: Handshake, value: open.length, line: lines.open },
+            { label: "Overdue follow-ups", Icon: AlarmClock, value: overdue.length, line: lines.overdue },
+            { label: "Customers", Icon: Building2, value: data.customers.length, line: lines.customers },
+          ].map(({ label, Icon, value, line }) => (
             <div key={label} className="card stat">
-              <span className="muted stat-label">{label}</span>
+              <span className="muted stat-label">
+                <Icon aria-hidden />
+                {label}
+              </span>
               <strong>{value}</strong>
               <span className="muted stat-line">{line}</span>
             </div>
@@ -65,7 +70,7 @@ export default function Dashboard() {
       <section className="card">
         <h2>Follow-ups due</h2>
         {due.length === 0 ? (
-          <p className="muted">Nothing is due.</p>
+          <Empty icon={CalendarCheck}>Nothing is due. Set a follow-up date on a deal and it will show here.</Empty>
         ) : (
           <ul className="list">
             {due.map((d) => (

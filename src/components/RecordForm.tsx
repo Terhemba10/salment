@@ -1,5 +1,5 @@
 "use client";
-import { FileText } from "lucide-react";
+import { FileText, PenLine, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { findByName, isValidDate, listOf, newId } from "@/lib/data";
@@ -136,6 +136,7 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
         {kind === "deal" && id && (
           <div className="row">
             <Link className="button" href={`/draft?deal=${encodeURIComponent(id)}`}>
+              <PenLine aria-hidden />
               Draft message
             </Link>
             <Link className="button" href={`/quote?deal=${encodeURIComponent(id)}`}>
@@ -148,6 +149,7 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
         <div className="actions">
           {id && (
             <button type="button" className="danger" onClick={remove}>
+              <Trash2 aria-hidden />
               Delete
             </button>
           )}

@@ -1,9 +1,10 @@
 "use client";
-import { PenLine } from "lucide-react";
+import { PenLine, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import DraftEditor from "@/components/DraftEditor";
+import Empty from "@/components/Empty";
 import { Channel, CHANNELS, Draft, draftRequest, requestDraft } from "@/lib/draft";
 import { useData } from "@/lib/store";
 
@@ -18,9 +19,11 @@ function DraftMessage() {
   const deal = data.deals.find((d) => d.id === id);
   if (!deal)
     return (
-      <p className="card">
-        That deal was not found. <Link href="/deals">Back to deals</Link>
-      </p>
+      <div className="card">
+        <Empty icon={SearchX}>
+          That deal was not found. <Link href="/deals">Back to deals</Link>
+        </Empty>
+      </div>
     );
 
   async function write() {

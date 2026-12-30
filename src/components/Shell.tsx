@@ -1,5 +1,5 @@
 "use client";
-import { Building2, CalendarCheck, Handshake, LayoutDashboard, Menu, MessageSquare, Users } from "lucide-react";
+import { Building2, CalendarCheck, Handshake, LayoutDashboard, Menu, MessageSquare, Users, CircleUserRound } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -58,6 +58,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <p className="nav-note">{userId ? `Signed in as ${email}` : "Your records are saved only in this browser. Sign in to keep them in your account."}</p>
           <div className="nav-account">
             <Link href="/account" aria-current={path === "/account" ? "page" : undefined} onClick={() => setOpen(false)}>
+              {userId ? (
+                <span className="avatar small" aria-hidden="true">
+                  {email.slice(0, 1).toUpperCase()}
+                </span>
+              ) : (
+                <CircleUserRound aria-hidden />
+              )}
               Account
             </Link>
             <ThemeSwitch />

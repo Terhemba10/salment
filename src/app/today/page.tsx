@@ -1,6 +1,7 @@
 "use client";
-import { CalendarClock, ExternalLink } from "lucide-react";
+import { CalendarClock, CalendarDays, CircleCheck, Pencil, Sun } from "lucide-react";
 import { useState } from "react";
+import Empty from "@/components/Empty";
 import RecordForm, { Editing } from "@/components/RecordForm";
 import { customerName, dueTodayDeals, isValidDate, overdueDeals, shortDate, todayISO, upcomingDeals } from "@/lib/data";
 import { commit, useData } from "@/lib/store";
@@ -23,10 +24,13 @@ function FollowUp({ data, deal, open }: { data: Data; deal: Deal; open: () => vo
       <span>{deal.nextStep || <span className="muted">No next step</span>}</span>
       <div className="row follow-actions">
         <button onClick={open}>
-          <ExternalLink aria-hidden />
+          <Pencil aria-hidden />
           Open deal
         </button>
-        <button onClick={() => save(deal, "")}>Mark done</button>
+        <button onClick={() => save(deal, "")}>
+          <CircleCheck aria-hidden />
+          Mark done
+        </button>
         <form className="inline" onSubmit={move}>
           <input key={deal.followUpDate} type="date" name="date" aria-label={`New follow-up date for ${deal.name}`} defaultValue={deal.followUpDate} required />
           <button>
@@ -45,22 +49,22 @@ export default function Today() {
   if (!data) return <p className="muted">Loading…</p>;
   const today = todayISO();
   const groups = [
-    { title: "Overdue", deals: overdueDeals(data, today), empty: "Nothing is overdue." },
-    { title: "Due today", deals: dueTodayDeals(data, today), empty: "Nothing is due today." },
-    { title: "Next 7 days", deals: upcomingDeals(data, today), empty: "Nothing in the next 7 days." },
+    { title: "Overdue", deals: overdueDeals(data, today), empty: "Nothing is overdue. You are up to date.", icon: CircleCheck },
+    { title: "Due today", deals: dueTodayDeals(data, today), empty: "Nothing is due today. Look at the next 7 days below.", icon: Sun },
+    { title: "Next 7 days", deals: upcomingDeals(data, today), empty: "Nothing in the next 7 days. Set a follow-up date on a deal to plan ahead.", icon: CalendarDays },
   ];
   return (
     <>
       <div className="head">
         <h1>Today</h1>
       </div>
-      {groups.map(({ title, deals, empty }) => (
+      {groups.map(({ title, deals, empty, icon }) => (
         <section key={title} className="card">
           <h2 className={title === "Overdue" && deals.length ? "overdue" : undefined}>
             {title} ({deals.length})
           </h2>
           {deals.length === 0 ? (
-            <p className="muted">{empty}</p>
+            <Empty icon={icon}>{empty}</Empty>
           ) : (
             <ul className="list">
               {deals.map((d) => (

@@ -1,6 +1,7 @@
 "use client";
-import { History as HistoryIcon, X } from "lucide-react";
+import { History as HistoryIcon, MessagesSquare, Trash2 } from "lucide-react";
 import { Fragment, useState } from "react";
+import Empty from "@/components/Empty";
 import { deleteChat, listChats, openChat, SavedChat } from "@/lib/agent-chat";
 import { dayLabel, timeLabel } from "@/lib/when";
 
@@ -40,7 +41,7 @@ export default function History({ busy }: { busy: boolean }) {
             </p>
           )}
           {!chats && !problem && <p className="muted">Loading…</p>}
-          {chats?.length === 0 && <p className="muted">No earlier chats yet.</p>}
+          {chats?.length === 0 && <Empty icon={MessagesSquare}>No earlier chats yet. Ask something and it is saved here.</Empty>}
           {chats?.map((c, i) => (
             <Fragment key={c.id}>
               {(i === 0 || dayLabel(chats[i - 1].updated_at) !== dayLabel(c.updated_at)) && <p className="day">{dayLabel(c.updated_at)}</p>}
@@ -55,7 +56,7 @@ export default function History({ busy }: { busy: boolean }) {
                   aria-label={`Delete chat: ${c.title}`}
                   onClick={() => confirm("Delete this chat from your history?") && void run(async () => (await deleteChat(c.id), await refresh()))}
                 >
-                  <X aria-hidden />
+                  <Trash2 aria-hidden />
                 </button>
               </div>
             </Fragment>

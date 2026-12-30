@@ -1,4 +1,5 @@
 "use client";
+import { Inbox, Plus, Search, SearchX } from "lucide-react";
 import { useState } from "react";
 import { useData } from "@/lib/store";
 import { Data, Kind } from "@/lib/types";
@@ -6,6 +7,7 @@ import CsvTools from "./CsvTools";
 import RecordForm, { Editing } from "./RecordForm";
 
 import { Avatar } from "./Badges";
+import Empty from "./Empty";
 
 /** value is the text that is searched; render, when given, is what is shown instead. */
 export type Column = { label: string; value: (id: string) => string; render?: (id: string) => React.ReactNode; money?: boolean };
@@ -40,15 +42,21 @@ export default function RecordPage({
       <div className="head">
         <h1>{title}</h1>
         <button className="primary" onClick={() => setEditing({ kind })}>
+          <Plus aria-hidden />
           Add {kind}
         </button>
       </div>
       <div className="row toolbar">
-        <input type="search" placeholder={`Search ${title.toLowerCase()}`} aria-label={`Search ${title.toLowerCase()}`} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <span className="search">
+          <Search aria-hidden />
+          <input type="search" placeholder={`Search ${title.toLowerCase()}`} aria-label={`Search ${title.toLowerCase()}`} value={query} onChange={(e) => setQuery(e.target.value)} />
+        </span>
         {extra}
       </div>
       {rows.length === 0 ? (
-        <p className="card muted">{all.length ? "Nothing matches your search." : `No ${title.toLowerCase()} yet. Add one or import a CSV file.`}</p>
+        <div className="card">
+          <Empty icon={all.length ? SearchX : Inbox}>{all.length ? "Nothing matches your search. Try fewer words." : `No ${title.toLowerCase()} yet. Add one or import a CSV file.`}</Empty>
+        </div>
       ) : board ? (
         board(data, new Set(rows.map((r) => r.id)), edit)
       ) : (

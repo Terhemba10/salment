@@ -1,5 +1,7 @@
 "use client";
+import { NotebookPen, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import Empty from "./Empty";
 import { newId } from "@/lib/data";
 import { localStamp, MAX_NOTE_LENGTH, MAX_NOTES, notesOf, withNote, withoutNote } from "@/lib/notes";
 import { commit, getData } from "@/lib/store";
@@ -53,12 +55,16 @@ export default function Notes({ customer }: { customer: Customer }) {
           </p>
         )}
         <div className="row">
-          <button>Add note</button>
+          <button>
+            <Plus aria-hidden />
+            Add note
+          </button>
           <span className="muted count">
             Up to {MAX_NOTE_LENGTH} characters. The latest {MAX_NOTES} are kept (fewer if they are very long).
           </span>
         </div>
       </form>
+      {notes.length === 0 && <Empty icon={NotebookPen}>No notes yet. Add one after your next call or visit.</Empty>}
       <ul className="list">
         {notes.map((n) => (
           <li key={n.id}>
@@ -67,6 +73,7 @@ export default function Notes({ customer }: { customer: Customer }) {
             </span>
             <span className="note-text">{n.text}</span>
             <button type="button" className="link danger" onClick={() => remove(n.id)}>
+              <Trash2 aria-hidden />
               Delete note
             </button>
           </li>

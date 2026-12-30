@@ -108,7 +108,9 @@ button.danger { color: var(--danger); }
 button.danger.solid { background: var(--danger-fill); border-color: var(--danger-fill); color: var(--on-fill); }
 button.link { border: 0; padding: 0; background: none; color: var(--accent); font-weight: 600; text-align: left; }
 input, select, textarea { background: var(--field); border: 1px solid var(--field-line); border-radius: var(--radius-sm); padding: 7px 10px; min-width: 0; }
-input[type="search"] { flex: 1; max-width: 340px; }
+.search { flex: 1; max-width: 340px; display: flex; position: relative; }
+.search .lucide { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.search input { flex: 1; width: 100%; padding-left: 36px; }
 .tabs button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .tabs { display: flex; gap: 6px; }
 .table-wrap { overflow-x: auto; padding: 4px 16px; }
@@ -282,3 +284,9 @@ button.link.danger { color: var(--danger); }
   .sheet tr { break-inside: avoid; }
 }
 button.theme { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.stat-label { display: flex; align-items: center; gap: 8px; }
+.stat-label .lucide { color: var(--accent); }
+.avatar.small { width: 18px; height: 18px; font-size: .65rem; background: var(--accent-fill); color: var(--on-fill); }
+.detail { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
+.detail .lucide { color: var(--muted); }
+.empty { display: flex; align-items: center; gap: 12px; margin: 0; padding: 6px 0; }

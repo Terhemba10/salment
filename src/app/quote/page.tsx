@@ -1,7 +1,9 @@
 "use client";
+import { SearchX, Plus, Printer, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import Empty from "@/components/Empty";
 import { customerName, money, todayISO } from "@/lib/data";
 import { recipient } from "@/lib/draft";
 import { emptyLine, Line, lineTotal, MAX_LINES, missing, parseQuote, Quote, quoteTotal, usedLines, validUntil } from "@/lib/quote";
@@ -99,6 +101,7 @@ function Editor({ data, deal, owner }: { data: Data; deal: Deal; owner: string }
             </label>
             {quote.lines.length > 1 && (
               <button type="button" onClick={() => change({ lines: quote.lines.filter((_, x) => x !== i) })}>
+                <Trash2 aria-hidden />
                 Remove line
               </button>
             )}
@@ -106,10 +109,12 @@ function Editor({ data, deal, owner }: { data: Data; deal: Deal; owner: string }
         ))}
         <div className="row">
           <button type="button" disabled={quote.lines.length >= MAX_LINES} onClick={() => change({ lines: [...quote.lines, emptyLine()] })}>
+            <Plus aria-hidden />
             Add line
           </button>
           <span className="spacer" />
           <button type="button" className="primary" disabled={needed.length > 0} onClick={() => window.print()}>
+            <Printer aria-hidden />
             Print or save as PDF
           </button>
         </div>
@@ -176,9 +181,11 @@ function QuoteFor() {
   const deal = data.deals.find((d) => d.id === id);
   if (!deal)
     return (
-      <p className="card">
-        That deal was not found. <Link href="/deals">Back to deals</Link>
-      </p>
+      <div className="card">
+        <Empty icon={SearchX}>
+          That deal was not found. <Link href="/deals">Back to deals</Link>
+        </Empty>
+      </div>
     );
   return <Editor key={`${userId}:${id}`} data={data} deal={deal} owner={userId || "guest"} />;
 }

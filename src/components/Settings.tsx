@@ -1,4 +1,5 @@
 "use client";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { resetChat } from "@/lib/agent-chat";
 import { emptyData } from "@/lib/data";
 import { exampleData } from "@/lib/examples";
@@ -28,9 +29,11 @@ export default function Settings() {
           </select>
         </label>
         <button className="danger" onClick={() => replace(emptyData(data.currency), "Delete ALL customers, contacts and deals? This cannot be undone. Export CSV files first if you want a copy.")}>
+          <Trash2 aria-hidden />
           Clear all records
         </button>
         <button onClick={() => replace({ ...exampleData(), currency: data.currency }, "Replace everything here with the example records? Your current records will be deleted.")}>
+          <RotateCcw aria-hidden />
           Restore examples
         </button>
       </div>
