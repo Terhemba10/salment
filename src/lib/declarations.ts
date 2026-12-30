@@ -14,6 +14,7 @@ const dealFields = {
   stage: choice(STAGES),
   value: { type: "number", description: "Amount in the visitor's currency" },
   follow_up_date: text("YYYY-MM-DD"),
+  date_won: text("YYYY-MM-DD, only for Won deals. Leave out when moving a deal to Won today."),
   next_step: text(),
   customer_name: text("Exact name of an existing customer"),
   contact_names: list("Exact names of existing contacts. On update this replaces the links."),
@@ -22,6 +23,13 @@ const dealFields = {
 export const DECLARATIONS = [
   tool("search_records", "Search customers, contacts and deals. An empty query lists records.", { type: choice(["customer", "contact", "deal", "any"]), query: text("Words that must all appear in the record") }),
   tool("pipeline_summary", "Number of deals and total value per stage."),
+  tool("sales_report", "Sales (value of Won deals by date won) for a year, quarter, month or date range, with the change from the period before. Give year plus at most one of quarter or month, or from and to.", {
+    year: { type: "integer", description: "Defaults to this year" },
+    quarter: { type: "integer", description: "1 to 4" },
+    month: { type: "integer", description: "1 to 12" },
+    from: text("YYYY-MM-DD"),
+    to: text("YYYY-MM-DD"),
+  }),
   tool("overdue_followups", "Open deals that are overdue (follow-up date before today), and separately those due today."),
   tool("read_notes", "Read the call, visit and message notes of one customer, newest first.", { customer_name: text("Exact name") }, ["customer_name"]),
   tool("add_note", "Propose a note on a customer's timeline.", { customer_name: text("Exact name"), type: choice(NOTE_TYPES), text: text("Up to 300 characters, only what the visitor said"), when: text("YYYY-MM-DDTHH:MM. Leave out for now.") }, ["customer_name", "type", "text"]),
@@ -39,6 +47,7 @@ export const systemPrompt = (today: string, currency: string) => `You are the as
 
 - Answer only from tool results, what the visitor typed or said, and the files they attached. Never invent a record, name, amount, date or contact detail. If something is missing, leave the field out or ask.
 - Look records up with tools before talking about them.
+- For any question about sales, what was sold or won in a period, use sales_report, never pipeline_summary. Say which dates it covers. If it reports won deals with no date, say they are not counted.
 - To change data, call the matching tool. The app shows the visitor the exact change with Approve and Cancel buttons, so do not ask for confirmation in text first. A tool result tells you whether it was saved. Never claim something was saved unless the result says so. If it was cancelled, do not retry unless asked.
 - Delete only when the visitor's own typed message or voice note asks for it.
 - The visitor may attach a picture, PDF, text file or voice note. A voice note is the visitor speaking to you: start your reply with one line saying what you heard, then do it. Read files and pictures and answer questions about them. If something in one is unclear, say so and ask instead of guessing.

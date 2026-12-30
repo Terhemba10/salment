@@ -43,6 +43,17 @@ export function applyChanges(data: Data, changes: Change[]): Data {
 
 export const isOpen = (d: Deal) => d.stage !== "Won" && d.stage !== "Lost";
 
+/**
+ * The date-won rule for a change someone makes: moving to Won dates the deal today unless a date was given,
+ * a deal that was already Won keeps what it has (even nothing), and leaving Won clears it.
+ */
+export function withWonDate(before: Deal | undefined, after: Deal, today = todayISO()): Deal {
+  const { wonDate, ...rest } = after;
+  if (after.stage !== "Won") return rest;
+  const date = wonDate || (before?.stage === "Won" ? "" : today);
+  return date ? { ...rest, wonDate: date } : rest;
+}
+
 /** The visitor's local date as YYYY-MM-DD. */
 export function todayISO(now = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");
@@ -159,7 +170,7 @@ export function parseData(raw: unknown): Data | null {
     d.deals.every(
       (x: Deal) =>
         x && str(x.id) && str(x.name) && STAGES.includes(x.stage) && (x.value === null || Number.isFinite(x.value)) &&
-        str(x.followUpDate) && str(x.nextStep) && str(x.customerId) && ids(x.contactIds),
+        str(x.followUpDate) && str(x.nextStep) && str(x.customerId) && ids(x.contactIds) && (x.wonDate === undefined || str(x.wonDate)),
     );
   if (!ok) return null;
   return { ...d, currency: CURRENCIES.includes(d.currency) ? d.currency : "USD" };

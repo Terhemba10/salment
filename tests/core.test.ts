@@ -3,11 +3,12 @@ import { test } from "node:test";
 import { runTool, type Proposal } from "../src/lib/agent-tools";
 import { parseChatRequest } from "../src/lib/chat-request";
 import { planImport, toCsv } from "../src/lib/csv";
-import { addDays, applyChanges, greeting, initials, shortDate, summaryLines, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
+import { addDays, applyChanges, greeting, initials, shortDate, summaryLines, todayISO, withWonDate, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
 import { exampleData } from "../src/lib/examples";
 import { MAX_NOTES, MAX_RECORD_BYTES, notesOf, withNote } from "../src/lib/notes";
 import { draftRequest, mailtoUrl, parseDraftRequest, splitDraft, whatsappUrl } from "../src/lib/draft";
 import { emptyLine, lineTotal, missing, quoteTotal, validUntil, type Quote } from "../src/lib/quote";
+import { calendarPeriod, customPeriod, salesReport, type Period } from "../src/lib/report";
 import { THEME_KEY, THEME_SCRIPT } from "../src/lib/theme";
 import { BUDGET_MS, failureMessage, withFallback } from "../src/lib/model-fallback";
 import { checkLimit, PER_MINUTE } from "../src/lib/rate-limit";
@@ -45,7 +46,7 @@ test("refuses duplicates, unknown names, bad values and dates", () => {
 
 test("update shows before and after; delete unlinks", () => {
   const p = propose("update_deal", { name: "Example Wi-Fi upgrade", stage: "Won" });
-  assert.deepEqual(p.sections[0].fields, [{ label: "Stage", before: "Quote sent", after: "Won" }]);
+  assert.deepEqual(p.sections[0].fields, [{ label: "Stage", before: "Quote sent", after: "Won" }, { label: "Date won", before: "(empty)", after: todayISO() }]);
   const del = propose("delete_record", { type: "customer", name: "Example Bakery Co." });
   assert.equal(del.destructive, true);
   const next = applyChanges(exampleData(), del.changes);
@@ -246,4 +247,76 @@ test("dashboard greeting and summary lines come from the records", () => {
   unpriced.deals[0].value = null;
   assert.equal(summaryLines(unpriced).pipeline, "1 open deal without a value");
   assert.equal(summaryLines(emptyData()).pipeline, "No open deals yet");
+});
+
+const sale = (id: string, value: number | null, wonDate?: string) => ({
+  id, name: id, stage: "Won" as const, value, followUpDate: "", nextStep: "", customerId: "", contactIds: [], ...(wonDate ? { wonDate } : {}),
+});
+const sales = (...deals: ReturnType<typeof sale>[]) => ({ ...emptyData(), deals });
+const report = (data: ReturnType<typeof sales>, year: number, period: Period) => {
+  const p = calendarPeriod(year, period);
+  return salesReport(data, p.range, p.before);
+};
+
+test("quarters and months include their first and last days only", () => {
+  const data = sales(sale("a", 1, "2025-12-31"), sale("b", 2, "2026-01-01"), sale("c", 4, "2026-03-31"), sale("d", 8, "2026-04-01"), sale("e", 16, "2026-12-31"), sale("f", 32, "2027-01-01"));
+  assert.equal(report(data, 2026, "q1").total, 6);
+  assert.equal(report(data, 2026, "q2").total, 8);
+  assert.equal(report(data, 2026, "q4").total, 16);
+  assert.equal(report(data, 2026, "year").total, 30);
+  assert.equal(report(data, 2026, "m3").total, 4);
+  assert.equal(report(data, 2026, "m4").total, 8);
+  assert.deepEqual(calendarPeriod(2028, "m2").range, { from: "2028-02-01", to: "2028-02-29" });
+  assert.deepEqual(calendarPeriod(2026, "q1").before, { from: "2025-10-01", to: "2025-12-31" });
+  assert.deepEqual(calendarPeriod(2026, "m1").before, { from: "2025-12-01", to: "2025-12-31" });
+  assert.deepEqual(calendarPeriod(2026, "year").before, { from: "2025-01-01", to: "2025-12-31" });
+  const q1 = report(data, 2026, "q1");
+  assert.equal(q1.previous, 1);
+  assert.equal(q1.change, 5);
+  assert.equal(q1.best?.key, "2026-03");
+  assert.deepEqual(q1.months.map((m) => m.total), [2, 0, 4]);
+});
+
+test("a custom range compares with the same number of days before", () => {
+  assert.deepEqual(customPeriod("2026-03-10", "2026-03-19")?.before, { from: "2026-02-28", to: "2026-03-09" });
+  assert.equal(customPeriod("2026-03-02", "2026-03-01"), null);
+  assert.equal(customPeriod("2026-02-30", "2026-03-01"), null);
+  assert.equal(customPeriod("1900-01-01", "2026-01-01"), null);
+});
+
+test("an empty period has no average, best month or percent; undated won deals are only counted apart", () => {
+  const r = report(sales(sale("a", 100), sale("b", 5, "2020-01-01")), 2026, "q2");
+  assert.deepEqual([r.total, r.count, r.average, r.best, r.percent, r.change], [0, 0, null, null, null, 0]);
+  assert.equal(r.months.length, 3);
+  assert.deepEqual(r.undated.map((d) => d.id), ["a"]);
+  const unpriced = report(sales(sale("c", null, "2026-05-05"), sale("d", 10, "2026-05-06")), 2026, "q2");
+  assert.deepEqual([unpriced.count, unpriced.average, unpriced.unpriced], [2, 10, 1]);
+});
+
+test("date won is set on winning, never guessed for old wins, and cleared on leaving Won", () => {
+  const open = { ...sale("a", 1), stage: "Quote sent" as const };
+  assert.equal(withWonDate(open, { ...open, stage: "Won" }, "2026-05-01").wonDate, "2026-05-01");
+  assert.equal(withWonDate(undefined, sale("a", 1), "2026-05-01").wonDate, "2026-05-01");
+  assert.equal(withWonDate(sale("a", 1), sale("a", 2), "2026-05-01").wonDate, undefined);
+  assert.equal(withWonDate(sale("a", 1, "2025-02-02"), sale("a", 1, "2025-02-02"), "2026-05-01").wonDate, "2025-02-02");
+  assert.equal("wonDate" in withWonDate(sale("a", 1, "2025-02-02"), { ...sale("a", 1, "2025-02-02"), stage: "Lost" }), false);
+});
+
+test("date won survives saved data, guest copy and CSV, and the agent sets and reports it", () => {
+  const data = exampleData();
+  const saved = parseData(JSON.parse(JSON.stringify(data)))!;
+  assert.equal(saved.deals.find((d) => d.id === "ex-d5")!.wonDate, data.deals.find((d) => d.id === "ex-d5")!.wonDate);
+  assert.equal(ownRecords(sales(sale("mine", 1, "2026-01-02"))).deals[0].wonDate, "2026-01-02");
+  const plan = planImport(emptyData(), "deal", toCsv(sales(sale("x", 1, "2026-01-02"), sale("y", 1)), "deal"));
+  assert.deepEqual(plan.changes.map((c) => c.op === "save" && c.kind === "deal" && c.record.wonDate), ["2026-01-02", undefined]);
+
+  const won = runTool(data, "update_deal", { name: "Example Wi-Fi upgrade", stage: "Won" }, "2026-05-01");
+  assert.ok("proposal" in won);
+  assert.ok(won.proposal.sections[0].fields.some((f) => f.label === "Date won" && f.after === "2026-05-01"));
+  error("update_deal", { name: "Example Wi-Fi upgrade", date_won: "2026-01-01" });
+
+  const out = runTool(sales(sale("a", 250, "2026-02-01")), "sales_report", { quarter: 1 }, "2026-12-31");
+  assert.ok("result" in out);
+  assert.equal(out.result.total_sales, "$250.00");
+  assert.equal(out.result.from, "2026-01-01");
 });

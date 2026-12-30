@@ -2,7 +2,7 @@
 import { FileText, PenLine, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { findByName, isValidDate, listOf, newId } from "@/lib/data";
+import { findByName, isValidDate, listOf, newId, withWonDate } from "@/lib/data";
 import { commit, getData } from "@/lib/store";
 import Notes from "./Notes";
 import { Contact, Customer, Data, Deal, Kind, STAGES, STATUSES } from "@/lib/types";
@@ -13,6 +13,7 @@ export type Editing = { kind: Kind; id?: string } | null;
 export default function RecordForm({ data, editing, onClose }: { data: Data; editing: Editing; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
+  const [picked, setPicked] = useState(""); // the stage chosen in the open form, once changed
   useEffect(() => {
     if (editing && !ref.current?.open) ref.current?.showModal();
     if (!editing) ref.current?.close();
@@ -21,8 +22,10 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
   if (!editing) return <dialog ref={ref} />;
   const { kind, id } = editing;
   const old = id ? (listOf(data, kind).find((r) => r.id === id) as Partial<Customer & Contact & Deal>) : undefined;
+  const stage = picked || (old?.stage ?? "New enquiry");
   const close = () => {
     setError("");
+    setPicked("");
     onClose();
   };
 
@@ -44,9 +47,10 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
       const followUpDate = get("followUpDate");
       if (value !== null && (!Number.isFinite(value) || value < 0)) return setError("Value must be a positive number.");
       if (followUpDate && !isValidDate(followUpDate)) return setError("Enter a real date.");
-      commit([
-        { op: "save", kind, record: { ...base, stage: get("stage") as Deal["stage"], value, followUpDate, nextStep: get("nextStep"), customerId: get("customerId"), contactIds: all("contactIds") } },
-      ]);
+      const wonDate = get("wonDate");
+      if (wonDate && !isValidDate(wonDate)) return setError("Enter a real date won.");
+      const record: Deal = { ...base, stage: get("stage") as Deal["stage"], value, followUpDate, nextStep: get("nextStep"), customerId: get("customerId"), contactIds: all("contactIds"), wonDate };
+      commit([{ op: "save", kind, record: withWonDate(getData().deals.find((d) => d.id === id), record) }]);
     }
     close();
   }
@@ -112,7 +116,20 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
         )}
         {kind === "deal" && (
           <>
-            {select("stage", "Stage", STAGES, old?.stage ?? "New enquiry")}
+            <label>
+              Stage
+              <select name="stage" value={stage} onChange={(e) => setPicked(e.target.value)}>
+                {STAGES.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            {stage === "Won" && (
+              <>
+                {input("wonDate", "Date won", old?.wonDate, "date")}
+                {old?.stage !== "Won" && <p className="muted">Leave it empty to use today.</p>}
+              </>
+            )}
             <label>
               Value ({data.currency})
               <input name="value" type="number" min="0" step="any" defaultValue={old?.value ?? ""} />

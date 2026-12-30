@@ -3,13 +3,13 @@ import { Fragment } from "react";
 import { useState } from "react";
 import { Named, StageBadge } from "@/components/Badges";
 import RecordPage from "@/components/RecordPage";
-import { contactNames, customerName, money, pipeline, todayISO, isOpen, shortDate } from "@/lib/data";
+import { contactNames, customerName, money, pipeline, todayISO, isOpen, shortDate, withWonDate } from "@/lib/data";
 import { commit } from "@/lib/store";
 import { Data, Deal, Stage, STAGES } from "@/lib/types";
 
 function Board({ data, ids, edit }: { data: Data; ids: Set<string>; edit: (id: string) => void }) {
   const today = todayISO();
-  const move = (deal: Deal, stage: Stage) => commit([{ op: "save", kind: "deal", record: { ...deal, stage } }]);
+  const move = (deal: Deal, stage: Stage) => commit([{ op: "save", kind: "deal", record: withWonDate(deal, { ...deal, stage }) }]);
   return (
     <div className="board">
       {pipeline(data).map(({ stage, count, total }) => (

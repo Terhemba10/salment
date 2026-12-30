@@ -1,11 +1,11 @@
 import Papa from "papaparse";
 import { contactNames, customerName, findByName, isValidDate, newId, norm } from "./data";
-import { Change, Data, Kind, STAGES, STATUSES } from "./types";
+import { Change, Data, Deal, Kind, STAGES, STATUSES } from "./types";
 
 export const COLUMNS: Record<Kind, string[]> = {
   customer: ["name", "status", "industry"],
   contact: ["name", "email", "phone", "job_title", "customers"],
-  deal: ["name", "stage", "value", "follow_up_date", "next_step", "customer", "contacts"],
+  deal: ["name", "stage", "value", "follow_up_date", "next_step", "customer", "contacts", "date_won"],
 };
 
 export const MAX_ROWS = 2000;
@@ -20,8 +20,14 @@ export function toCsv(data: Data, kind: Kind): string {
       ? data.customers.map((c) => [c.name, c.status, c.industry])
       : kind === "contact"
         ? data.contacts.map((c) => [c.name, c.email, c.phone, c.jobTitle, c.customerIds.map((i) => customerName(data, i)).filter(Boolean).join("; ")])
-        : data.deals.map((d) => [d.name, d.stage, d.value === null ? "" : String(d.value), d.followUpDate, d.nextStep, customerName(data, d.customerId), contactNames(data, d.contactIds).join("; ")]);
+        : data.deals.map((d) => [d.name, d.stage, d.value === null ? "" : String(d.value), d.followUpDate, d.nextStep, customerName(data, d.customerId), contactNames(data, d.contactIds).join("; "), d.wonDate ?? ""]);
   return Papa.unparse({ fields: COLUMNS[kind], data: rows.map((r) => r.map(guard)) });
+}
+
+/** The won deals behind a sales report. */
+export function reportCsv(data: Data, deals: Deal[]): string {
+  const rows = deals.map((d) => [d.wonDate ?? "", d.name, customerName(data, d.customerId), d.value === null ? "" : String(d.value), data.currency]);
+  return Papa.unparse({ fields: ["date_won", "deal", "customer", "value", "currency"], data: rows.map((r) => r.map(guard)) });
 }
 
 export type ImportPlan = { changes: Change[]; skipped: string[]; warnings: string[] };
@@ -85,6 +91,8 @@ export function planImport(data: Data, kind: Kind, text: string): ImportPlan {
       if (value !== null && (!Number.isFinite(value) || value < 0)) return void plan.skipped.push(`Row ${row}: value "${get("value")}" is not a positive number`);
       const followUpDate = get("follow_up_date");
       if (followUpDate && !isValidDate(followUpDate)) return void plan.skipped.push(`Row ${row}: date "${followUpDate}" must be YYYY-MM-DD`);
+      const wonDate = stage === "Won" ? get("date_won") : ""; // never guessed for an imported deal
+      if (wonDate && !isValidDate(wonDate)) return void plan.skipped.push(`Row ${row}: date "${wonDate}" must be YYYY-MM-DD`);
       const customer = get("customer");
       plan.changes.push({
         op: "save",
@@ -93,6 +101,7 @@ export function planImport(data: Data, kind: Kind, text: string): ImportPlan {
           id: newId(), name, stage, value, followUpDate, nextStep: get("next_step"),
           customerId: customer ? link(data.customers, customer, "customer") : "",
           contactIds: links(data.contacts, get("contacts"), "contact"),
+          ...(wonDate ? { wonDate } : {}),
         },
       });
     }

@@ -20,6 +20,7 @@ export type Deal = {
   nextStep: string;
   customerId: string; // "" when not linked
   contactIds: string[];
+  wonDate?: string; // YYYY-MM-DD; only on Won deals, and absent when not known
 };
 
 export type Data = { customers: Customer[]; contacts: Contact[]; deals: Deal[]; currency: Currency };

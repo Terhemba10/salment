@@ -1,8 +1,9 @@
 // Runs the agent's tools against the visitor's records, in the browser.
 // Read tools answer at once; write tools only return a proposal for the visitor to approve.
-import { contactNames, customerName, customerTotal, dueTodayDeals, findByName, isValidDate, money, newId, norm, overdueDeals, pipeline, todayISO } from "./data";
+import { contactNames, customerName, customerTotal, dueTodayDeals, findByName, isValidDate, money, newId, norm, overdueDeals, pipeline, todayISO, withWonDate } from "./data";
 import { Channel, CHANNELS } from "./draft";
 import { localStamp, MAX_NOTE_LENGTH, notesOf, withNote } from "./notes";
+import { calendarPeriod, customPeriod, monthLabel, Period, salesReport } from "./report";
 import { Change, Contact, Customer, Data, Deal, Kind, NOTE_TYPES, STAGES, STATUSES } from "./types";
 
 export type Args = Record<string, unknown>;
@@ -35,10 +36,22 @@ function amount(args: Args): number | null | undefined {
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1e12) return fail("value must be a positive number");
   return v;
 }
-function date(args: Args): string | undefined {
-  const v = str(args, "follow_up_date");
-  if (v && !isValidDate(v)) return fail("follow_up_date must be a real date as YYYY-MM-DD");
+function date(args: Args, key = "follow_up_date"): string | undefined {
+  const v = str(args, key);
+  if (v && !isValidDate(v)) return fail(`${key} must be a real date as YYYY-MM-DD`);
   return v;
+}
+function whole(args: Args, key: string, min: number, max: number): number | undefined {
+  const v = args[key];
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) return fail(`${key} must be a whole number from ${min} to ${max}`);
+  return v;
+}
+/** The date won a change asks for, applied by the same rule as the form and the board. */
+function dated(args: Args, old: Deal | undefined, record: Deal, today: string): Deal {
+  const given = date(args, "date_won");
+  if (given && record.stage !== "Won") fail("date_won is only for Won deals. Set the stage to Won as well.");
+  return withWonDate(old, given === undefined ? record : { ...record, wonDate: given }, today);
 }
 function names(args: Args, key: string): string[] | undefined {
   const v = args[key];
@@ -78,9 +91,10 @@ const describeDeal = (data: Data, d: Deal): [string, string][] => [
   ["Next step", d.nextStep],
   ["Customer", customerName(data, d.customerId)],
   ["Contacts", contactNames(data, d.contactIds).join(", ")],
+  ["Date won", d.wonDate ?? ""],
 ];
 
-const added = (rows: [string, string][]): Field[] => rows.map(([label, after]) => ({ label, after: after || "(empty)" }));
+const added = (rows: [string, string][]): Field[] => rows.filter(([label, value]) => label !== "Date won" || value).map(([label, after]) => ({ label, after: after || "(empty)" }));
 function diff(before: [string, string][], after: [string, string][]): Field[] {
   const fields = after
     .map(([label, value], i) => ({ label, before: before[i][1] || "(empty)", after: value || "(empty)" }))
@@ -118,6 +132,34 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
       const list = overdueDeals(data, today);
       const dueToday = dueTodayDeals(data, today);
       return { result: { today, overdue: list.length, overdue_deals: list.slice(0, 30).map(readDeal), due_today: dueToday.length, due_today_deals: dueToday.slice(0, 30).map(readDeal) } };
+    }
+    case "sales_report": {
+      const from = date(args, "from");
+      const to = date(args, "to");
+      const year = whole(args, "year", 1900, 3000) ?? Number(today.slice(0, 4));
+      const quarter = whole(args, "quarter", 1, 4);
+      const month = whole(args, "month", 1, 12);
+      const period: Period = quarter ? (`q${quarter}` as Period) : month ? `m${month}` : "year";
+      const chosen = from || to ? customPeriod(from ?? "", to ?? today) : calendarPeriod(year, period);
+      if (!chosen) return fail("Give from and to as real dates, from first, no more than 10 years apart.");
+      const r = salesReport(data, chosen.range, chosen.before);
+      const cash = (n: number) => money(n, data.currency);
+      return {
+        result: {
+          meaning: "Sales are the value of Won deals, by date won.",
+          from: chosen.range.from,
+          to: chosen.range.to,
+          total_sales: cash(r.total),
+          deals_won: r.count,
+          average_deal: r.average === null ? "none" : cash(r.average),
+          won_deals_without_a_value: r.unpriced,
+          best_month: r.best ? `${monthLabel(r.best.key)}: ${cash(r.best.total)}` : "no sales",
+          period_before: { ...chosen.before, total_sales: cash(r.previous) },
+          change_from_period_before: `${r.change < 0 ? "-" : "+"}${cash(Math.abs(r.change))}${r.percent === null ? "" : ` (${Math.round(r.percent)}%)`}`,
+          deals: r.deals.slice(0, 30).map(readDeal),
+          won_deals_with_no_date_not_counted: r.undated.length,
+        },
+      };
     }
     case "read_notes": {
       const customer = one(data.customers, required(args, "customer_name"), "customer");
@@ -171,12 +213,13 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
     }
     case "add_deal": {
       const customer = str(args, "customer_name");
-      const record: Deal = {
+      const asked: Deal = {
         id: newId(), name: required(args, "name"), stage: option(args, "stage", STAGES) ?? "New enquiry", value: amount(args) ?? null,
         followUpDate: date(args) ?? "", nextStep: str(args, "next_step") ?? "",
         customerId: customer ? one(data.customers, customer, "customer").id : "",
         contactIds: (names(args, "contact_names") ?? []).map((n) => one(data.contacts, n, "contact").id),
       };
+      const record = dated(args, undefined, asked, today);
       unused(data.deals, record.name, "deal");
       return { proposal: { title: `Add deal "${record.name}"`, sections: [{ heading: "New deal", fields: added(describeDeal(data, record)) }], changes: [{ op: "save", kind: "deal", record }] } };
     }
@@ -201,12 +244,13 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
       const customer = str(args, "customer_name");
       const linked = names(args, "contact_names");
       const value = amount(args);
-      const record: Deal = {
+      const asked: Deal = {
         ...old, name: str(args, "new_name") || old.name, stage: option(args, "stage", STAGES) ?? old.stage, value: value === undefined ? old.value : value,
         followUpDate: date(args) ?? old.followUpDate, nextStep: str(args, "next_step") ?? old.nextStep,
         customerId: customer === undefined ? old.customerId : customer ? one(data.customers, customer, "customer").id : "",
         contactIds: linked ? linked.map((n) => one(data.contacts, n, "contact").id) : old.contactIds,
       };
+      const record = dated(args, old, asked, today);
       unused(data.deals, record.name, "deal", old.id);
       return { proposal: { title: `Update deal "${old.name}"`, sections: [{ heading: "Changes", fields: diff(describeDeal(data, old), describeDeal(data, record)) }], changes: [{ op: "save", kind: "deal", record }] } };
     }

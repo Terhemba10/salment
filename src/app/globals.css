@@ -317,3 +317,16 @@ button.theme { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border-rad
 /* A long total shrinks with its box instead of breaking in the middle. */
 .stat { container-type: inline-size; }
 .stat strong { font-size: min(var(--text-number), 14cqi); }
+/* Reports */
+.period { align-items: flex-end; }
+.period label { display: flex; flex-direction: column; gap: 4px; }
+.undated { margin: 6px 0 0; padding-left: 18px; }
+.report-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
+/* Columns wrap onto a second row on a narrow screen, so every value stays readable without scrolling. */
+.columns { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(2.9rem, 1fr)); gap: 16px 6px; }
+.columns li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .75rem; white-space: nowrap; min-width: 0; }
+.columns .amount { font-weight: 600; }
+.pillar { display: flex; align-items: flex-end; width: 100%; max-width: 44px; height: 130px; border-bottom: 2px solid var(--line); }
+.pillar span { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--accent-fill); }
+.list-head { justify-content: space-between; margin-bottom: 8px; }
+.list-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; }

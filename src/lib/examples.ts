@@ -27,7 +27,11 @@ export function exampleData(): Data {
       { id: "ex-d2", name: "Example new workstations", stage: "New enquiry", value: 7800, followUpDate: day(2), nextStep: "Book a site visit", customerId: "ex-c2", contactIds: ["ex-p2"] },
       { id: "ex-d3", name: "Example server migration", stage: "Negotiation", value: 15500, followUpDate: day(0), nextStep: "Agree the start date", customerId: "ex-c3", contactIds: ["ex-p3"] },
       { id: "ex-d4", name: "Example security cameras", stage: "Site assessment", value: 3100, followUpDate: day(6), nextStep: "Write up findings", customerId: "ex-c4", contactIds: ["ex-p4"] },
-      { id: "ex-d5", name: "Example backup plan", stage: "Won", value: 1800, followUpDate: "", nextStep: "", customerId: "ex-c1", contactIds: ["ex-p1"] },
+      { id: "ex-d5", name: "Example backup plan", stage: "Won", value: 1800, followUpDate: "", nextStep: "", customerId: "ex-c1", contactIds: ["ex-p1"], wonDate: day(-12) },
+      { id: "ex-d7", name: "Example laptop refresh", stage: "Won", value: 6400, followUpDate: "", nextStep: "", customerId: "ex-c2", contactIds: ["ex-p2"], wonDate: day(-55) },
+      { id: "ex-d8", name: "Example firewall replacement", stage: "Won", value: 2900, followUpDate: "", nextStep: "", customerId: "ex-c3", contactIds: ["ex-p3"], wonDate: day(-118) },
+      { id: "ex-d9", name: "Example support contract", stage: "Won", value: 9600, followUpDate: "", nextStep: "", customerId: "ex-c4", contactIds: ["ex-p4"], wonDate: day(-190) },
+      { id: "ex-d10", name: "Example email migration", stage: "Won", value: 3500, followUpDate: "", nextStep: "", customerId: "ex-c1", contactIds: ["ex-p1"], wonDate: day(-280) },
       { id: "ex-d6", name: "Example phone system", stage: "Lost", value: 5400, followUpDate: "", nextStep: "", customerId: "ex-c3", contactIds: ["ex-p3"] },
     ],
   };
