@@ -20,10 +20,13 @@ export default function AuthScreen() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(linkProblem); // this screen is only rendered in the browser
   const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState(""); // email that still has to be confirmed
   const mode: Mode = recovering ? "new" : chosen;
+  const confirming = !recovering && !!pending;
 
   function show(next: Mode) {
     setMode(next);
+    setPending("");
     setProblem("");
     setNotice("");
   }
@@ -34,6 +37,10 @@ export default function AuthScreen() {
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     const back = `${location.origin}/account`;
+    if ((mode === "signup" || mode === "new") && password !== String(form.get("confirm"))) {
+      setProblem("The two passwords do not match.");
+      return;
+    }
     setBusy(true);
     setProblem("");
     setNotice("");
@@ -53,12 +60,74 @@ export default function AuthScreen() {
         mode === "signup"
           ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo: back } })
           : await supabase.auth.signInWithPassword({ email, password });
-      if (error) setProblem(error.message);
-      else if (!data.session) setNotice("Check your email and open the link to confirm your account, then sign in here.");
+      if (error?.code === "email_not_confirmed") setPending(email);
+      else if (error) setProblem(error.message);
+      else if (!data.session) setPending(email);
       else if (path === "/account") router.push("/");
     }
     setBusy(false);
   }
+
+  async function verify(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const token = String(new FormData(e.currentTarget).get("code")).replace(/\s/g, "");
+    setBusy(true);
+    setProblem("");
+    setNotice("");
+    const { error } = await supabase.auth.verifyOtp({ email: pending, token, type: "email" });
+    if (error) setProblem("That code is wrong or has expired. Check it, or send a new email.");
+    else if (path === "/account") router.push("/");
+    setBusy(false);
+  }
+
+  async function resend() {
+    setBusy(true);
+    setProblem("");
+    setNotice("");
+    const { error } = await supabase.auth.resend({ type: "signup", email: pending, options: { emailRedirectTo: `${location.origin}/account` } });
+    if (error) setProblem(error.message);
+    else setNotice("We sent a new email.");
+    setBusy(false);
+  }
+
+  const messages = (
+    <>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
+      {notice && <p role="status">{notice}</p>}
+    </>
+  );
+
+  if (confirming)
+    return (
+      <main className="signin">
+        <Image src="/logo.svg" alt="" width={88} height={88} priority />
+        <p className="signin-name">Salment</p>
+        <form key="confirm" className="card auth" onSubmit={verify}>
+          <h1>Confirm your email</h1>
+          <p>
+            We emailed <strong>{pending}</strong>. Type the code from that email. If it has a link instead of a code, open the link.
+          </p>
+          <label>
+            Code
+            <input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,12}" maxLength={12} />
+          </label>
+          {messages}
+          <button className="primary" disabled={busy}>
+            {busy ? "Please wait…" : "Confirm"}
+          </button>
+          <button type="button" className="link swap" disabled={busy} onClick={() => void resend()}>
+            Send the email again
+          </button>
+          <button type="button" className="link swap" onClick={() => show("signin")}>
+            Back to sign in
+          </button>
+        </form>
+      </main>
+    );
 
   return (
     <main className="signin">
@@ -78,17 +147,18 @@ export default function AuthScreen() {
             <input key={mode} name="password" type="password" required minLength={8} autoComplete={mode === "signin" ? "current-password" : "new-password"} />
           </label>
         )}
+        {(mode === "signup" || mode === "new") && (
+          <label>
+            Confirm password
+            <input key={mode} name="confirm" type="password" required minLength={8} autoComplete="new-password" />
+          </label>
+        )}
         {mode === "signin" && (
           <button type="button" className="link forgot" onClick={() => show("forgot")}>
             Forgot password?
           </button>
         )}
-        {problem && (
-          <p className="error" role="alert">
-            {problem}
-          </p>
-        )}
-        {notice && <p role="status">{notice}</p>}
+        {messages}
         <button className="primary" disabled={busy}>
           {busy ? "Please wait…" : ACTIONS[mode]}
         </button>
