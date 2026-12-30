@@ -8,7 +8,8 @@ import { exampleData } from "../src/lib/examples";
 import { MAX_NOTES, MAX_RECORD_BYTES, notesOf, withNote } from "../src/lib/notes";
 import { draftRequest, mailtoUrl, parseDraftRequest, splitDraft, whatsappUrl } from "../src/lib/draft";
 import { emptyLine, lineTotal, missing, quoteTotal, validUntil, type Quote } from "../src/lib/quote";
-import { calendarPeriod, customPeriod, salesReport, type Period } from "../src/lib/report";
+import { calendarPeriod, customPeriod, salesReport, targetProgress, type Period } from "../src/lib/report";
+import { contactLines, hasDetails, parseDetails } from "../src/lib/details";
 import { THEME_KEY, THEME_SCRIPT } from "../src/lib/theme";
 import { BUDGET_MS, failureMessage, withFallback } from "../src/lib/model-fallback";
 import { checkLimit, PER_MINUTE } from "../src/lib/rate-limit";
@@ -319,4 +320,18 @@ test("date won survives saved data, guest copy and CSV, and the agent sets and r
   assert.ok("result" in out);
   assert.equal(out.result.total_sales, "$250.00");
   assert.equal(out.result.from, "2026-01-01");
+});
+
+test("saved business details are checked before use", () => {
+  const d = parseDetails({ businessName: "A".repeat(200), target: -5, logo: "javascript:alert(1)", name: 7, extra: 1 });
+  assert.deepEqual([d.businessName.length, d.target, d.logo, d.name, "extra" in d], [100, null, "", "", false]);
+  assert.equal(parseDetails({ logo: "data:image/png;base64,iVBORw0KGgo=" }).logo, "data:image/png;base64,iVBORw0KGgo=");
+  assert.equal(parseDetails({ logo: 'data:image/png;base64,x" onerror="y' }).logo, "");
+  assert.equal(hasDetails(parseDetails(null)), false);
+  assert.equal(contactLines(parseDetails({ address: "1 Example St", businessPhone: "555" })), "1 Example St\n555");
+});
+
+test("target progress over one or more months", () => {
+  assert.deepEqual(targetProgress(2500, 10_000, 1), { goal: 10_000, percent: 25, left: 7500 });
+  assert.deepEqual(targetProgress(40_000, 10_000, 3), { goal: 30_000, percent: 133, left: 0 });
 });

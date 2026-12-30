@@ -330,3 +330,15 @@ button.theme { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border-rad
 .pillar span { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--accent-fill); }
 .list-head { justify-content: space-between; margin-bottom: 8px; }
 .list-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+/* Account and settings */
+.account-tabs { flex-wrap: wrap; margin-bottom: var(--gap); }
+.fields { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.fields h2, .fields p, .fields ul { margin: 0; }
+.fields label { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.fields .fields, .logo-field { width: 100%; }
+.logo-preview { max-width: 160px; max-height: 80px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+.qr { width: 200px; height: 200px; background: #fff; border-radius: 6px; padding: 8px; }
+.secret { overflow-wrap: anywhere; user-select: all; }
+.sheet-logo { display: block; max-width: 180px; max-height: 80px; margin-bottom: 8px; }
+.target h2 { margin-top: 0; }
+.target progress { width: 100%; height: 12px; accent-color: var(--accent-fill); }

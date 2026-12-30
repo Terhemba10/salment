@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useAccount } from "@/lib/store";
 import AuthScreen from "./AuthScreen";
+import CodeScreen from "./CodeScreen";
 import GuestImport from "./GuestImport";
 import ThemeSwitch from "./ThemeSwitch";
 
@@ -22,13 +23,15 @@ const PAGES = [
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const { known, userId, email, problem, guest, recovering } = useAccount();
-  if (!known)
+  const { known, userId, email, problem, guest, recovering, gate } = useAccount();
+  if (!known || gate === "checking")
     return (
       <div className="signin">
         <Image src="/logo.svg" alt="Salment is loading" width={72} height={72} priority />
       </div>
     );
+  // Before the sign-in and new-password screens: a reset link does not get past two-factor sign-in.
+  if (gate !== "open") return <CodeScreen failed={gate === "error"} />;
   // The sign-in screen stands alone, without the menu.
   // A guest sees their Account page, unless a broken email link brought them there with something to say.
   if (recovering || (!userId && (!guest || (path === "/account" && location.hash.includes("error_description"))))) return <AuthScreen />;

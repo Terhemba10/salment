@@ -6,11 +6,12 @@ import Empty from "@/components/Empty";
 import RecordForm, { Editing } from "@/components/RecordForm";
 import { reportCsv } from "@/lib/csv";
 import { customerName, money, shortDate, todayISO } from "@/lib/data";
-import { calendarPeriod, customPeriod, MONTH_NAMES, monthLabel, Period, reportYears, salesReport } from "@/lib/report";
-import { useData } from "@/lib/store";
+import { calendarPeriod, customPeriod, MONTH_NAMES, monthLabel, Period, reportYears, salesReport, targetProgress } from "@/lib/report";
+import { useData, useDetails } from "@/lib/store";
 
 export default function Reports() {
   const data = useData();
+  const target = useDetails()?.target;
   const today = todayISO();
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [choice, setChoice] = useState<Period | "custom">("year");
@@ -24,6 +25,11 @@ export default function Reports() {
   const cash = (n: number) => money(n, data.currency);
   const short = new Intl.NumberFormat("en-US", { style: "currency", currency: data.currency, notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 });
   const largest = Math.max(1, ...(report?.months.map((m) => m.total) ?? []));
+  // The chosen calendar period against the target; for a custom range, this month.
+  const thisMonth = calendarPeriod(Number(today.slice(0, 4)), `m${Number(today.slice(5, 7))}`);
+  const goalReport = choice === "custom" ? salesReport(data, thisMonth.range, thisMonth.before) : report;
+  const goal = target && goalReport ? targetProgress(goalReport.total, target, goalReport.months.length) : null;
+  const goalName = choice === "custom" ? "This month’s target" : report && report.months.length > 1 ? `Target for ${report.months.length} months` : "Monthly target";
   const severalYears = !!chosen && chosen.range.from.slice(0, 4) !== chosen.range.to.slice(0, 4);
 
   function download() {
@@ -110,6 +116,17 @@ export default function Reports() {
                 ))}
               </ul>
             </div>
+          )}
+
+          {goal && goalReport && (
+            <section className="card target">
+              <h2>{goalName}</h2>
+              <p>
+                <strong>{cash(goalReport.total)}</strong> of {cash(goal.goal)} ({goal.percent}%).{" "}
+                <span className="muted">{goal.left ? `${cash(goal.left)} to go.` : "Target reached."}</span>
+              </p>
+              <progress max={goal.goal} value={Math.min(goalReport.total, goal.goal)} aria-label={goalName} />
+            </section>
           )}
 
           {report.count === 0 ? (

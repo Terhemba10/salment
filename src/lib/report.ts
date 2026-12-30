@@ -91,3 +91,9 @@ export function reportYears(data: Data, today: string): number[] {
   const last = Math.min(3000, Math.max(now, ...years));
   return Array.from({ length: last - first + 1 }, (_, i) => last - i);
 }
+
+/** How sales compare with the monthly target over a number of months. */
+export function targetProgress(total: number, monthly: number, months: number) {
+  const goal = Math.round(monthly * months * 100) / 100;
+  return { goal, percent: Math.round((total / goal) * 100), left: Math.max(0, Math.round((goal - total) * 100) / 100) };
+}

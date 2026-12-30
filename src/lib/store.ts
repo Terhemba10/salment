@@ -3,19 +3,24 @@
 // Signed in: they live in the account's private rows in the database.
 import { useSyncExternalStore } from "react";
 import { applyChanges, emptyData, hasRecords, ownRecords, parseData } from "./data";
+import { Details, hasDetails, parseDetails } from "./details";
 import { exampleData } from "./examples";
+import { codeOwed } from "./mfa";
 import { supabase } from "./supabase";
 import { Change, Data, Kind } from "./types";
 
 const KEY = "salment:v1";
 const KINDS: Kind[] = ["customer", "contact", "deal"];
 
-export type Account = { known: boolean; userId: string; email: string; problem: string; guest: boolean; recovering: boolean };
-const unknown: Account = { known: false, userId: "", email: "", problem: "", guest: false, recovering: false };
+// gate: nothing of a signed-in account is shown until it is "open".
+export type Gate = "checking" | "code" | "error" | "open";
+export type Account = { known: boolean; userId: string; email: string; problem: string; guest: boolean; recovering: boolean; gate: Gate };
+const unknown: Account = { known: false, userId: "", email: "", problem: "", guest: false, recovering: false, gate: "open" };
 const GUEST = "salment:guest"; // set when a visitor chooses to try Salment without an account
 
 let account = unknown;
 let cache: Data | null = null;
+let details: Details | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 let writes = 0; // counts saves, so a slow reload cannot overwrite a newer change
 let generation = 0; // bumped on sign-in and sign-out
@@ -37,7 +42,26 @@ function loadLocal(): Data {
   return exampleData();
 }
 
-async function fetchData(): Promise<Data> {
+const detailsKey = (owner: string) => `salment:details:${owner || "guest"}`;
+
+function localDetails(owner: string): Details {
+  try {
+    return parseDetails(JSON.parse(localStorage.getItem(detailsKey(owner)) ?? "null"));
+  } catch {
+    return parseDetails(null);
+  }
+}
+
+function keepDetails(owner: string, value: Details) {
+  try {
+    localStorage.setItem(detailsKey(owner), JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchData(owner: string): Promise<{ data: Data; details: Details }> {
   const data = emptyData();
   for (let from = 0; ; from += 1000) {
     const { data: rows, error } = await supabase.from("records").select("kind,body").order("created_at").order("id").range(from, from + 999);
@@ -45,21 +69,43 @@ async function fetchData(): Promise<Data> {
     for (const row of rows) (data[`${row.kind as Kind}s`] as unknown[]).push(row.body);
     if (rows.length < 1000) break;
   }
-  const { data: settings, error } = await supabase.from("settings").select("currency").maybeSingle();
+  // "*" so that this works both before and after the details column is added.
+  const { data: settings, error } = await supabase.from("settings").select("*").maybeSingle();
   if (error) throw error;
   if (settings) data.currency = settings.currency;
   const parsed = parseData(data);
   if (!parsed) throw new Error("Unreadable records");
-  return parsed;
+  return { data: parsed, details: settings?.details ? parseDetails(settings.details) : localDetails(owner) };
 }
 
 async function pull() {
   const mine = generation;
   const before = writes;
   try {
-    const data = await fetchData();
+    const owed = await codeOwed();
+    if (mine !== generation) return;
+    if (owed) {
+      cache = details = null;
+      account = { ...account, gate: "code", problem: "" };
+      return emit();
+    }
+    if (account.gate !== "open") {
+      account = { ...account, gate: "open" };
+      emit();
+    }
+  } catch {
+    if (mine !== generation) return;
+    // Fail closed: if it cannot be told whether a code is needed, show nothing. An open app stays open.
+    if (account.gate !== "open") {
+      account = { ...account, gate: "error" };
+      return emit();
+    }
+  }
+  try {
+    const loaded = await fetchData(account.userId);
     if (mine !== generation || before !== writes) return;
-    cache = data;
+    cache = loaded.data;
+    details = loaded.details;
     account = { ...account, problem: "" };
   } catch {
     if (mine !== generation) return;
@@ -69,7 +115,11 @@ async function pull() {
 }
 
 function switchTo(userId: string, email: string) {
-  if (account.known && userId === account.userId) return;
+  if (account.known && userId === account.userId) {
+    // For example the code was entered in another tab.
+    if (account.gate === "code") void pull();
+    return;
+  }
   const changed = account.known;
   generation++;
   let guest = false;
@@ -79,8 +129,9 @@ function switchTo(userId: string, email: string) {
   } catch {
     // storage blocked: the sign-in screen is simply shown again next visit
   }
-  account = { known: true, userId, email, problem: "", guest, recovering: false };
+  account = { known: true, userId, email, problem: "", guest, recovering: false, gate: userId ? "checking" : "open" };
   cache = userId ? null : loadLocal();
+  details = userId ? null : localDetails("");
   if (changed) userListeners.forEach((l) => l());
   emit();
   if (userId) void pull();
@@ -105,6 +156,13 @@ if (typeof window !== "undefined") {
       emit();
     }
   });
+}
+
+/** Try again after a code was accepted, or after the check could not be made. */
+export function recheck() {
+  account = { ...account, gate: "checking" };
+  emit();
+  return pull();
 }
 
 export function setRecovering(recovering: boolean) {
@@ -160,6 +218,8 @@ export async function copyGuestRecords(): Promise<boolean> {
   if (mine !== generation) return false;
   writes++;
   cache = own;
+  const guestDetails = localDetails("");
+  if (details && !hasDetails(details) && hasDetails(guestDetails)) await saveDetails(guestDetails);
   try {
     localStorage.removeItem(KEY);
   } catch {
@@ -217,6 +277,34 @@ async function push(before: Data, after: Data) {
   }
 }
 
+/** Where the details ended up: the account, only this browser, or nowhere. */
+export async function saveDetails(next: Details): Promise<"account" | "browser" | "failed"> {
+  const owner = account.userId;
+  const before = details;
+  details = next;
+  writes++;
+  emit();
+  let where: "account" | "browser" | "failed" = keepDetails(owner, next) ? "browser" : "failed";
+  if (owner) {
+    const { error } = await supabase.from("settings").upsert({ details: next }, { onConflict: "user_id" });
+    if (!error) {
+      where = "account";
+      try {
+        localStorage.removeItem(detailsKey(owner));
+      } catch {
+        // storage blocked: there was no local copy to remove
+      }
+    } else if (error.code !== "PGRST204" && error.code !== "42703") {
+      where = "failed"; // anything but "the database has no place for this yet"
+    }
+  }
+  if (where === "failed" && owner === account.userId) {
+    details = before;
+    emit();
+  }
+  return where;
+}
+
 /** False if nothing was changed. */
 export function setData(next: Data): boolean {
   if (!cache) {
@@ -267,6 +355,7 @@ function offered() {
 }
 export const useGuestRecords = () => useSyncExternalStore<Data | null>(subscribe, offered, () => null);
 
+export const useDetails = () => useSyncExternalStore<Details | null>(subscribe, () => details, () => null);
 /** null while rendering on the server and until the records have loaded. */
 export const useData = () => useSyncExternalStore<Data | null>(subscribe, () => cache, () => null);
 export const useAccount = () => useSyncExternalStore(subscribe, () => account, () => unknown);

@@ -5,12 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import Empty from "@/components/Empty";
 import { customerName, money, todayISO } from "@/lib/data";
+import { contactLines, Details, oldQuoteBusiness } from "@/lib/details";
 import { recipient } from "@/lib/draft";
 import { emptyLine, Line, lineTotal, MAX_LINES, missing, parseQuote, Quote, quoteTotal, usedLines, validUntil } from "@/lib/quote";
-import { useAccount, useData } from "@/lib/store";
+import { useAccount, useData, useDetails } from "@/lib/store";
 import { Data, Deal } from "@/lib/types";
 
-// Kept in this browser only, separately for each account: the database has no place for them.
+// Quotes are kept in this browser only, separately for each account.
 const read = (key: string) => {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null");
@@ -28,16 +29,16 @@ const write = (key: string, value: unknown) => {
 
 const longDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { dateStyle: "long" });
 
-function Editor({ data, deal, owner }: { data: Data; deal: Deal; owner: string }) {
+function Editor({ data, deal, owner, details }: { data: Data; deal: Deal; owner: string; details: Details }) {
   const quoteKey = `salment:quote:${owner}:${deal.id}`;
   const businessKey = `salment:business:${owner}`;
   const [quote, setQuote] = useState<Quote>(() => {
     const saved = parseQuote(read(quoteKey));
-    const business = read(businessKey) as { business?: string; contact?: string } | null;
+    const old = oldQuoteBusiness(owner);
     return (
       saved ?? {
-        business: String(business?.business ?? ""),
-        contact: String(business?.contact ?? ""),
+        business: details.businessName || old.business,
+        contact: contactLines(details) || old.contact,
         date: todayISO(),
         validDays: "30",
         lines: [emptyLine()],
@@ -53,6 +54,8 @@ function Editor({ data, deal, owner }: { data: Data; deal: Deal; owner: string }
   }
   const changeLine = (index: number, next: Partial<Line>) => change({ lines: quote.lines.map((l, i) => (i === index ? { ...l, ...next } : l)) });
 
+  const mine = { business: details.businessName || quote.business, contact: contactLines(details) || quote.contact };
+  const differs = mine.business !== quote.business || mine.contact !== quote.contact;
   const needed = missing(quote);
   const until = validUntil(quote);
   const to = recipient(data, deal.id);
@@ -74,6 +77,11 @@ function Editor({ data, deal, owner }: { data: Data; deal: Deal; owner: string }
           Your contact details
           <textarea rows={3} value={quote.contact} maxLength={300} placeholder="Address, phone, email" onChange={(e) => change({ contact: e.target.value })} />
         </label>
+        {differs && (
+          <button type="button" onClick={() => change(mine)}>
+            Use my business details
+          </button>
+        )}
         <div className="row">
           <label>
             Date
@@ -119,12 +127,16 @@ function Editor({ data, deal, owner }: { data: Data; deal: Deal; owner: string }
           </button>
         </div>
         {needed.length > 0 && <p className="muted">Still needed: {needed.join(", ")}.</p>}
-        <p className="muted count">Your business details and this quote are remembered in this browser only.</p>
+        <p className="muted count">
+          This quote is remembered in this browser only. Your logo and usual details come from <Link href="/account">Account</Link>, Business.
+        </p>
       </section>
 
       <article className="sheet" aria-label="Quote preview">
         <header>
           <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {details.logo && <img className="sheet-logo" src={details.logo} alt="" />}
             <h2>{quote.business || "Your business name"}</h2>
             <p className="pre">{quote.contact}</p>
           </div>
@@ -177,7 +189,8 @@ function QuoteFor() {
   const id = useSearchParams().get("deal") ?? "";
   const data = useData();
   const { userId } = useAccount();
-  if (!data) return <p className="muted">Loading…</p>;
+  const details = useDetails();
+  if (!data || !details) return <p className="muted">Loading…</p>;
   const deal = data.deals.find((d) => d.id === id);
   if (!deal)
     return (
@@ -187,7 +200,7 @@ function QuoteFor() {
         </Empty>
       </div>
     );
-  return <Editor key={`${userId}:${id}`} data={data} deal={deal} owner={userId || "guest"} />;
+  return <Editor key={`${userId}:${id}`} data={data} deal={deal} owner={userId || "guest"} details={details} />;
 }
 
 export default function QuotePage() {
