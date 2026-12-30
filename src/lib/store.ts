@@ -1,16 +1,28 @@
 "use client";
-// Each visitor's records live only in this browser's localStorage.
+// Signed out: records live only in this browser's localStorage.
+// Signed in: they live in the account's private rows in the database.
 import { useSyncExternalStore } from "react";
-import { applyChanges, parseData } from "./data";
+import { applyChanges, emptyData, parseData } from "./data";
 import { exampleData } from "./examples";
-import { Change, Data } from "./types";
+import { supabase } from "./supabase";
+import { Change, Data, Kind } from "./types";
 
 const KEY = "salment:v1";
+const KINDS: Kind[] = ["customer", "contact", "deal"];
+
+export type Account = { known: boolean; userId: string; email: string; problem: string };
+const unknown: Account = { known: false, userId: "", email: "", problem: "" };
+
+let account = unknown;
 let cache: Data | null = null;
+let queue: Promise<unknown> = Promise.resolve();
+let writes = 0; // counts saves, so a slow reload cannot overwrite a newer change
+let generation = 0; // bumped on sign-in and sign-out
 const listeners = new Set<() => void>();
+const userListeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-function load(): Data {
+function loadLocal(): Data {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
@@ -24,36 +36,141 @@ function load(): Data {
   return exampleData();
 }
 
-export function getData(): Data {
-  return (cache ??= load());
+async function fetchData(): Promise<Data> {
+  const data = emptyData();
+  for (let from = 0; ; from += 1000) {
+    const { data: rows, error } = await supabase.from("records").select("kind,body").order("created_at").order("id").range(from, from + 999);
+    if (error) throw error;
+    for (const row of rows) (data[`${row.kind as Kind}s`] as unknown[]).push(row.body);
+    if (rows.length < 1000) break;
+  }
+  const { data: settings, error } = await supabase.from("settings").select("currency").maybeSingle();
+  if (error) throw error;
+  if (settings) data.currency = settings.currency;
+  const parsed = parseData(data);
+  if (!parsed) throw new Error("Unreadable records");
+  return parsed;
 }
 
-export function setData(next: Data) {
-  cache = next;
+async function pull() {
+  const mine = generation;
+  const before = writes;
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    const data = await fetchData();
+    if (mine !== generation || before !== writes) return;
+    cache = data;
+    account = { ...account, problem: "" };
   } catch {
-    alert("Your browser would not save this change. Storage may be full or blocked, so it will be lost when you close the page.");
+    if (mine !== generation) return;
+    if (!cache) account = { ...account, problem: "Your records could not be loaded. Check your connection, then reload the page." };
   }
   emit();
+}
+
+function switchTo(userId: string, email: string) {
+  if (account.known && userId === account.userId) return;
+  const changed = account.known;
+  generation++;
+  account = { known: true, userId, email, problem: "" };
+  cache = userId ? null : loadLocal();
+  if (changed) userListeners.forEach((l) => l());
+  emit();
+  if (userId) void pull();
+}
+
+if (typeof window !== "undefined") {
+  // Deferred: calling the database from inside this callback can lock up the sign-in library.
+  supabase.auth.onAuthStateChange((_event, session) => setTimeout(() => switchTo(session?.user.id ?? "", session?.user.email ?? ""), 0));
+  // Pick up changes made on another device when the visitor comes back.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && account.userId) void queue.then(pull);
+  });
+  window.addEventListener("storage", (e) => {
+    if (account.known && !account.userId && (e.key === KEY || e.key === null)) {
+      cache = loadLocal();
+      emit();
+    }
+  });
+}
+
+export function getData(): Data {
+  return cache ?? emptyData();
+}
+
+/** Resolves once it is known who is signed in and their records have loaded. False if they could not be. */
+export function ready(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const check = () => {
+      if (!account.known || (!cache && !account.problem)) return false;
+      listeners.delete(check);
+      resolve(!!cache);
+      return true;
+    };
+    if (!check()) listeners.add(check);
+  });
+}
+
+async function push(before: Data, after: Data) {
+  for (const kind of KINDS) {
+    const old = new Map(before[`${kind}s`].map((r) => [r.id, JSON.stringify(r)]));
+    const changed = after[`${kind}s`].filter((r) => old.get(r.id) !== JSON.stringify(r));
+    const kept = new Set(after[`${kind}s`].map((r) => r.id));
+    const gone = [...old.keys()].filter((id) => !kept.has(id));
+    for (let i = 0; i < changed.length; i += 500) {
+      const rows = changed.slice(i, i + 500).map((r) => ({ id: r.id, kind, body: r }));
+      const { error } = await supabase.from("records").upsert(rows, { onConflict: "user_id,id" });
+      if (error) throw error;
+    }
+    for (let i = 0; i < gone.length; i += 100) {
+      const { error } = await supabase.from("records").delete().in("id", gone.slice(i, i + 100));
+      if (error) throw error;
+    }
+  }
+  if (before.currency !== after.currency) {
+    const { error } = await supabase.from("settings").upsert({ currency: after.currency }, { onConflict: "user_id" });
+    if (error) throw error;
+  }
+}
+
+/** False if nothing was changed. */
+export function setData(next: Data): boolean {
+  if (!cache) {
+    alert("Your records have not loaded yet, so nothing was changed.");
+    return false;
+  }
+  const before = cache;
+  cache = next;
+  if (!account.userId) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+    } catch {
+      alert("Your browser would not save this change. Storage may be full or blocked, so it will be lost when you close the page.");
+    }
+  } else {
+    writes++;
+    const mine = generation;
+    queue = queue
+      .then(() => (mine === generation ? push(before, next) : undefined))
+      .catch(() => {
+        alert("That change could not be saved to your account. Your saved records will be shown again.");
+        writes++;
+        return pull();
+      });
+  }
+  emit();
+  return true;
 }
 
 export const commit = (changes: Change[]) => setData(applyChanges(getData(), changes));
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY || e.key === null) {
-      cache = null;
-      listener();
-    }
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
+  return () => void listeners.delete(listener);
 }
 
-/** null while rendering on the server and during hydration. */
-export const useData = () => useSyncExternalStore<Data | null>(subscribe, getData, () => null);
+/** Called when someone signs in or out. */
+export const onUserChange = (listener: () => void) => void userListeners.add(listener);
+
+/** null while rendering on the server and until the records have loaded. */
+export const useData = () => useSyncExternalStore<Data | null>(subscribe, () => cache, () => null);
+export const useAccount = () => useSyncExternalStore(subscribe, () => account, () => unknown);

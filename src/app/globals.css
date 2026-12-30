@@ -126,3 +126,11 @@ button.remove svg { width: 14px; height: 14px; }
   .table-wrap td[data-label] { display: grid; grid-template-columns: 110px 1fr; gap: 8px; border: 0; padding: 2px 0; }
   .table-wrap td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .85rem; }
 }
+
+.auth { display: flex; flex-direction: column; gap: 12px; max-width: 380px; }
+.auth label { display: flex; flex-direction: column; gap: 4px; }
+.history { position: relative; }
+.history .panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 2; width: min(320px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgb(15 23 42 / .15); padding: 6px; }
+.panel .entry { display: flex; gap: 4px; align-items: center; }
+.panel .entry button:first-child { flex: 1; min-width: 0; text-align: left; border: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.panel p { margin: 8px; }

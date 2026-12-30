@@ -14,7 +14,7 @@ A small sales CRM with an AI agent.
 - Reads an attached picture, PDF, text or CSV file, and works from it; a voice note is written out as text you can correct before sending
 - Proposes adding, updating or deleting a record. Nothing changes until you press **Approve**.
 
-Records are saved only in your own browser. There is no login and no database.
+Without an account, records are saved only in your own browser. Sign in to keep records and chat history in a private Supabase account, protected by row-level security.
 
 ## Built with
 

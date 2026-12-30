@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useAccount } from "@/lib/store";
 
 const PAGES = [
   ["/", "Dashboard"],
@@ -9,11 +10,13 @@ const PAGES = [
   ["/customers", "Customers"],
   ["/contacts", "Contacts"],
   ["/agent", "Agent"],
+  ["/account", "Account"],
 ] as const;
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const { userId, email, problem } = useAccount();
   return (
     <div className="shell">
       <header className="topbar">
@@ -29,10 +32,17 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             {label}
           </Link>
         ))}
-        <p className="nav-note">Your records are saved only in this browser.</p>
+        <p className="nav-note">{userId ? `Signed in as ${email}` : "Your records are saved only in this browser. Sign in to keep them in your account."}</p>
       </nav>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
-      <main>{children}</main>
+      <main>
+        {problem && (
+          <p className="error" role="alert">
+            {problem}
+          </p>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

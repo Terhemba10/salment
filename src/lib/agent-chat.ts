@@ -5,7 +5,8 @@ import { useSyncExternalStore } from "react";
 import type { Attachment } from "./attachments";
 import { fingerprint, Proposal, runTool } from "./agent-tools";
 import { todayISO } from "./data";
-import { commit, getData } from "./store";
+import { commit, getData, onUserChange, ready } from "./store";
+import { supabase } from "./supabase";
 import { MAX_MESSAGE_LENGTH } from "./types";
 
 export type Item =
@@ -19,6 +20,7 @@ let state = empty;
 let contents: Content[] = [];
 let decide: ((approve: boolean) => void) | null = null;
 let session = 0; // bumped on reset so an old request cannot write into a new chat
+let chatId = ""; // set once a signed-in chat has been saved
 const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
@@ -39,7 +41,53 @@ export function resetChat() {
   decide?.(false);
   decide = null;
   contents = [];
+  chatId = "";
   set(empty);
+}
+
+// Another person must never see the last one's chat.
+onUserChange(resetChat);
+
+export type SavedChat = { id: string; title: string; updated_at: string };
+
+/** Keeps the chat in the account's history. Files are not stored, only the words. */
+async function saveChat() {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session || !state.items.length) return;
+  chatId ||= crypto.randomUUID();
+  const first = state.items.find((i) => i.type === "user");
+  const words = contents.map((c) => ({ ...c, parts: c.parts?.map((p) => (p.inlineData ? { text: "(This earlier file is no longer attached.)" } : p)) }));
+  const { error } = await supabase.from("chats").upsert({
+    id: chatId,
+    title: (first && "text" in first ? first.text : "Chat").slice(0, 80),
+    items: state.items.slice(-200),
+    contents: words,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) console.error("Chat history was not saved", error.message);
+}
+
+export async function listChats(): Promise<SavedChat[]> {
+  const { data, error } = await supabase.from("chats").select("id,title,updated_at").order("updated_at", { ascending: false }).limit(30);
+  if (error) throw new Error("Your history could not be loaded. Please try again.");
+  return data;
+}
+
+export async function openChat(id: string) {
+  if (state.busy) return;
+  const mine = ++session;
+  const { data, error } = await supabase.from("chats").select("items,contents").eq("id", id).single();
+  if (mine !== session) return;
+  if (error) throw new Error("That chat could not be opened. Please try again.");
+  chatId = id;
+  contents = data.contents as Content[];
+  set({ ...empty, items: data.items as Item[] });
+}
+
+export async function deleteChat(id: string) {
+  const { error } = await supabase.from("chats").delete().eq("id", id);
+  if (error) throw new Error("That chat could not be deleted. Please try again.");
+  if (id === chatId) resetChat();
 }
 
 export const answer = (approve: boolean) => decide?.(approve);
@@ -85,7 +133,10 @@ async function handleCall(name: string, args: Record<string, unknown>, mine: num
     return { saved: false, note: "The records changed before approval, so nothing was saved. Propose again if still wanted." };
   }
   // Same card as approved, rebuilt on the latest records so no other field is overwritten.
-  commit(fresh.proposal.changes);
+  if (!commit(fresh.proposal.changes)) {
+    mark("stale");
+    return { saved: false, note: "The records could not be saved." };
+  }
   mark("saved");
   return { saved: true };
 }
@@ -105,6 +156,13 @@ export async function send(text: string, file?: Attachment): Promise<boolean> {
   const mine = session;
   add({ type: "user", text: [message, file && `Attached: ${file.name}`].filter(Boolean).join("\n") });
   set({ busy: true });
+  const loaded = await ready();
+  if (mine !== session) return false;
+  if (!loaded) {
+    add({ type: "notice", text: "Your records could not be loaded. Reload the page and try again." });
+    set({ busy: false });
+    return false;
+  }
   const parts0: Part[] = [];
   if (file) {
     const voice = file.mimeType.startsWith("audio/");
@@ -173,6 +231,9 @@ export async function send(text: string, file?: Attachment): Promise<boolean> {
     add({ type: "notice", text: errorText(e) });
     return false;
   } finally {
-    if (mine === session) set({ busy: false, waiting: false });
+    if (mine === session) {
+      set({ busy: false, waiting: false });
+      void saveChat();
+    }
   }
 }

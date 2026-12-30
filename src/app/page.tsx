@@ -90,7 +90,7 @@ export default function Dashboard() {
               ))}
             </select>
           </label>
-          <button className="danger" onClick={() => replace(emptyData(data.currency), "Delete ALL customers, contacts and deals in this browser? This cannot be undone. Export CSV files first if you want a copy.")}>
+          <button className="danger" onClick={() => replace(emptyData(data.currency), "Delete ALL customers, contacts and deals? This cannot be undone. Export CSV files first if you want a copy.")}>
             Clear all records
           </button>
           <button onClick={() => replace({ ...exampleData(), currency: data.currency }, "Replace everything here with the example records? Your current records will be deleted.")}>

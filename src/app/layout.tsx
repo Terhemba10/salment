@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Salment — sales CRM with an AI agent",
-  description: "A small sales CRM with an AI agent. Your records stay in your own browser.",
+  description: "A small sales CRM with an AI agent. Sign in to keep your records in your own private account.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
