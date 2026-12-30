@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { runTool, type Proposal } from "../src/lib/agent-tools";
+import { parseChatRequest } from "../src/lib/chat-request";
+import { planImport, toCsv } from "../src/lib/csv";
+import { applyChanges, emptyData, overdueDeals, parseData } from "../src/lib/data";
+import { exampleData } from "../src/lib/examples";
+import { BUDGET_MS, failureMessage, withFallback } from "../src/lib/model-fallback";
+import { checkLimit, PER_MINUTE } from "../src/lib/rate-limit";
+
+const propose = (name: string, args: Record<string, unknown>, data = exampleData()): Proposal => {
+  const out = runTool(data, name, args);
+  assert.ok("proposal" in out, JSON.stringify(out));
+  return out.proposal;
+};
+const error = (name: string, args: Record<string, unknown>) => {
+  const out = runTool(exampleData(), name, args);
+  assert.ok("result" in out && typeof out.result.error === "string", `${name} should be refused`);
+};
+
+test("examples are valid saved data", () => assert.ok(parseData(JSON.parse(JSON.stringify(exampleData())))));
+
+test("adding only proposes; applying links customer and contact", () => {
+  const data = exampleData();
+  const before = JSON.stringify(data);
+  const p = propose("add_customer", { name: "Example Print Shop", contact_name: "Example Pat Lee" }, data);
+  assert.equal(JSON.stringify(data), before);
+  const next = applyChanges(data, p.changes);
+  const customer = next.customers.at(-1)!;
+  assert.deepEqual(next.contacts.at(-1)!.customerIds, [customer.id]);
+});
+
+test("refuses duplicates, unknown names, bad values and dates", () => {
+  error("add_customer", { name: "example bakery co." });
+  error("add_deal", { name: "Example x", customer_name: "Nobody" });
+  error("add_deal", { name: "Example x", value: -1 });
+  error("update_deal", { name: "Example Wi-Fi upgrade", follow_up_date: "2027-02-30" });
+  error("update_deal", { name: "Example Wi-Fi upgrade", stage: "Quote sent" });
+  error("delete_record", { type: "deal", name: "Example" });
+});
+
+test("update shows before and after; delete unlinks", () => {
+  const p = propose("update_deal", { name: "Example Wi-Fi upgrade", stage: "Won" });
+  assert.deepEqual(p.sections[0].fields, [{ label: "Stage", before: "Quote sent", after: "Won" }]);
+  const del = propose("delete_record", { type: "customer", name: "Example Bakery Co." });
+  assert.equal(del.destructive, true);
+  const next = applyChanges(exampleData(), del.changes);
+  assert.ok(next.contacts.every((c) => !c.customerIds.includes("ex-c1")));
+  assert.equal(next.deals.find((d) => d.id === "ex-d1")!.customerId, "");
+});
+
+test("overdue ignores won and lost, includes today", () => {
+  assert.deepEqual(overdueDeals(exampleData()).map((d) => d.id), ["ex-d1", "ex-d3"]);
+});
+
+test("CSV export then import restores records and links", () => {
+  const source = exampleData();
+  let target = emptyData();
+  for (const kind of ["customer", "contact", "deal"] as const) {
+    const plan = planImport(target, kind, toCsv(source, kind));
+    assert.deepEqual([plan.skipped, plan.warnings], [[], []]);
+    target = applyChanges(target, plan.changes);
+  }
+  assert.equal(target.deals.length, source.deals.length);
+  assert.equal(target.contacts[0].phone, source.contacts[0].phone); // "+" survives the formula guard
+  assert.ok(target.deals.every((d) => d.customerId && d.contactIds.length));
+});
+
+test("CSV import skips duplicates and bad rows, and blocks formulas on export", () => {
+  const plan = planImport(exampleData(), "deal", "name,stage,value,follow_up_date\nExample Wi-Fi upgrade,,,\nA,Nope,,\nB,,abc,\nC,,,31/01/2027\nD,,\"$1,200\",\n=1+1,,,");
+  assert.equal(plan.changes.length, 2);
+  assert.equal(plan.skipped.length, 4);
+  assert.match(toCsv(applyChanges(emptyData(), plan.changes), "deal"), /'=1\+1/);
+});
+
+test("server rejects long messages, unknown tools and odd shapes", () => {
+  const req = (contents: unknown) => parseChatRequest(JSON.stringify({ contents, today: "2027-01-01", currency: "USD" }));
+  assert.ok("contents" in req([{ role: "user", parts: [{ text: "hi" }] }]));
+  assert.ok("error" in req([{ role: "user", parts: [{ text: "x".repeat(1001) }] }]));
+  assert.ok("error" in req([{ role: "user", parts: [{ inlineData: {} }] }]));
+  assert.ok("error" in req([{ role: "user", parts: [{ functionResponse: { name: "evil" } }] }]));
+  assert.ok("error" in req([{ role: "system", parts: [{ text: "hi" }] }]));
+});
+
+test("rate limit", () => {
+  const now = Date.UTC(2027, 0, 1);
+  for (let i = 0; i < PER_MINUTE; i++) assert.equal(checkLimit("a", now), null);
+  assert.match(checkLimit("a", now)!, /wait a minute/);
+  assert.equal(checkLimit("b", now), null);
+  assert.equal(checkLimit("a", now + 61_000), null);
+});
+
+function fakeClock(script: Record<string, (number | "ok" | "hang")[]>, primary = "main") {
+  let time = 0;
+  const calls: string[] = [];
+  const run = withFallback(
+    async (model, timeout) => {
+      calls.push(model);
+      const next = script[model].shift();
+      if (next === "ok") return "answer";
+      if (next === "hang") time += timeout;
+      throw Object.assign(new Error("boom"), { status: next === "hang" ? 0 : next });
+    },
+    { primary, backup: "spare", statusOf: (e) => (e as { status: number }).status, now: () => time, pause: async (ms) => void (time += ms) },
+  );
+  return run.then((result) => ({ result, calls, time }));
+}
+
+test("busy model: one retry, then the backup", async () => {
+  const { result, calls } = await fakeClock({ main: [503, 503], spare: ["ok"] });
+  assert.deepEqual(calls, ["main", "main", "spare"]);
+  assert.ok("value" in result && result.model === "spare");
+});
+
+test("hanging models stop within the budget with a busy message", async () => {
+  const { result, time } = await fakeClock({ main: ["hang", "hang"], spare: ["hang"] });
+  assert.ok(time <= BUDGET_MS);
+  assert.ok("failures" in result && failureMessage(result.failures).status === 503);
+});
+
+test("quota skips the retry; a bad key stops at once", async () => {
+  assert.deepEqual((await fakeClock({ main: [429], spare: ["ok"] })).calls, ["main", "spare"]);
+  assert.deepEqual((await fakeClock({ main: [403], spare: [] })).calls, ["main"]);
+});

@@ -1,0 +1,38 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+
+const PAGES = [
+  ["/", "Dashboard"],
+  ["/deals", "Deals"],
+  ["/customers", "Customers"],
+  ["/contacts", "Contacts"],
+  ["/agent", "Agent"],
+] as const;
+
+export default function Shell({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <button className="menu" aria-expanded={open} aria-controls="nav" onClick={() => setOpen(!open)}>
+          ☰<span className="sr-only">Menu</span>
+        </button>
+        <span className="brand">Salment</span>
+      </header>
+      <nav id="nav" className={open ? "nav open" : "nav"}>
+        <span className="brand">Salment</span>
+        {PAGES.map(([href, label]) => (
+          <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setOpen(false)}>
+            {label}
+          </Link>
+        ))}
+        <p className="nav-note">Your records are saved only in this browser.</p>
+      </nav>
+      {open && <div className="scrim" onClick={() => setOpen(false)} />}
+      <main>{children}</main>
+    </div>
+  );
+}

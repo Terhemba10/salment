@@ -1,0 +1,85 @@
+"use client";
+import { useState } from "react";
+import { useData } from "@/lib/store";
+import { Data, Kind } from "@/lib/types";
+import CsvTools from "./CsvTools";
+import RecordForm, { Editing } from "./RecordForm";
+
+export type Column = { label: string; value: (id: string) => React.ReactNode };
+
+/** A searchable list of one kind of record. */
+export default function RecordPage({
+  kind,
+  title,
+  columns,
+  extra,
+  board,
+}: {
+  kind: Kind;
+  title: string;
+  columns: (data: Data) => Column[];
+  extra?: React.ReactNode;
+  board?: (data: Data, ids: Set<string>, edit: (id: string) => void) => React.ReactNode;
+}) {
+  const data = useData();
+  const [editing, setEditing] = useState<Editing>(null);
+  const [query, setQuery] = useState("");
+  if (!data) return <p className="muted">Loading…</p>;
+
+  const cols = columns(data);
+  const all = data[`${kind}s`] as { id: string; name: string }[];
+  const q = query.trim().toLowerCase();
+  const rows = all.filter((r) => !q || JSON.stringify(cols.map((c) => c.value(r.id))).toLowerCase().includes(q) || r.name.toLowerCase().includes(q));
+  const edit = (id: string) => setEditing({ kind, id });
+
+  return (
+    <>
+      <div className="head">
+        <h1>{title}</h1>
+        <button className="primary" onClick={() => setEditing({ kind })}>
+          Add {kind}
+        </button>
+      </div>
+      <div className="row toolbar">
+        <input type="search" placeholder={`Search ${title.toLowerCase()}`} aria-label={`Search ${title.toLowerCase()}`} value={query} onChange={(e) => setQuery(e.target.value)} />
+        {extra}
+      </div>
+      {rows.length === 0 ? (
+        <p className="card muted">{all.length ? "Nothing matches your search." : `No ${title.toLowerCase()} yet. Add one or import a CSV file.`}</p>
+      ) : board ? (
+        board(data, new Set(rows.map((r) => r.id)), edit)
+      ) : (
+        <div className="card table-wrap">
+          <table>
+            <thead>
+              <tr>
+                {cols.map((c) => (
+                  <th key={c.label}>{c.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  {cols.map((c, i) => (
+                    <td key={c.label} data-label={c.label}>
+                      {i === 0 ? (
+                        <button className="link" onClick={() => edit(r.id)}>
+                          {r.name}
+                        </button>
+                      ) : (
+                        c.value(r.id) || <span className="muted">—</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <CsvTools kind={kind} />
+      <RecordForm data={data} editing={editing} onClose={() => setEditing(null)} />
+    </>
+  );
+}

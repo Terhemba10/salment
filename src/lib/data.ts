@@ -1,0 +1,94 @@
+// Pure data logic: no browser APIs, so it can be tested on its own.
+import { Change, Contact, CURRENCIES, Customer, Data, Deal, Kind, STAGES, STATUSES } from "./types";
+
+export const newId = () => crypto.randomUUID();
+export const norm = (s: string) => s.trim().toLowerCase();
+export const emptyData = (currency: Data["currency"] = "USD"): Data => ({ customers: [], contacts: [], deals: [], currency });
+
+export function listOf(data: Data, kind: Kind): { id: string; name: string }[] {
+  return kind === "customer" ? data.customers : kind === "contact" ? data.contacts : data.deals;
+}
+
+export const findByName = <T extends { name: string }>(list: T[], name: string): T[] =>
+  list.filter((r) => norm(r.name) === norm(name));
+
+export function applyChanges(data: Data, changes: Change[]): Data {
+  let next = data;
+  for (const c of changes) {
+    if (c.op === "save") {
+      const key = `${c.kind}s` as "customers" | "contacts" | "deals";
+      const list = next[key] as { id: string }[];
+      const exists = list.some((r) => r.id === c.record.id);
+      next = { ...next, [key]: exists ? list.map((r) => (r.id === c.record.id ? c.record : r)) : [...list, c.record] };
+    } else if (c.kind === "customer") {
+      next = {
+        ...next,
+        customers: next.customers.filter((r) => r.id !== c.id),
+        contacts: next.contacts.map((r) => ({ ...r, customerIds: r.customerIds.filter((i) => i !== c.id) })),
+        deals: next.deals.map((r) => (r.customerId === c.id ? { ...r, customerId: "" } : r)),
+      };
+    } else if (c.kind === "contact") {
+      next = {
+        ...next,
+        contacts: next.contacts.filter((r) => r.id !== c.id),
+        deals: next.deals.map((r) => ({ ...r, contactIds: r.contactIds.filter((i) => i !== c.id) })),
+      };
+    } else {
+      next = { ...next, deals: next.deals.filter((r) => r.id !== c.id) };
+    }
+  }
+  return next;
+}
+
+export const isOpen = (d: Deal) => d.stage !== "Won" && d.stage !== "Lost";
+
+/** The visitor's local date as YYYY-MM-DD. */
+export function todayISO(now = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+export function isValidDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+export const overdueDeals = (data: Data, today = todayISO()) =>
+  data.deals
+    .filter((d) => isOpen(d) && d.followUpDate !== "" && d.followUpDate <= today)
+    .sort((a, b) => a.followUpDate.localeCompare(b.followUpDate));
+
+export const pipeline = (data: Data) =>
+  STAGES.map((stage) => {
+    const deals = data.deals.filter((d) => d.stage === stage);
+    return { stage, count: deals.length, total: deals.reduce((s, d) => s + (d.value ?? 0), 0) };
+  });
+
+export const customerTotal = (data: Data, id: string) =>
+  data.deals.filter((d) => d.customerId === id).reduce((s, d) => s + (d.value ?? 0), 0);
+
+export const money = (value: number | null, currency: string) =>
+  value === null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+
+export const customerName = (data: Data, id: string) => data.customers.find((c) => c.id === id)?.name ?? "";
+export const contactNames = (data: Data, ids: string[]) =>
+  ids.map((i) => data.contacts.find((c) => c.id === i)?.name).filter(Boolean) as string[];
+
+/** Accepts saved data only if it has the expected shape. */
+export function parseData(raw: unknown): Data | null {
+  const d = raw as Data;
+  const str = (v: unknown) => typeof v === "string";
+  const ids = (v: unknown) => Array.isArray(v) && v.every(str);
+  if (!d || !Array.isArray(d.customers) || !Array.isArray(d.contacts) || !Array.isArray(d.deals)) return null;
+  const ok =
+    d.customers.every((c: Customer) => c && str(c.id) && str(c.name) && STATUSES.includes(c.status) && str(c.industry)) &&
+    d.contacts.every((c: Contact) => c && str(c.id) && str(c.name) && str(c.email) && str(c.phone) && str(c.jobTitle) && ids(c.customerIds)) &&
+    d.deals.every(
+      (x: Deal) =>
+        x && str(x.id) && str(x.name) && STAGES.includes(x.stage) && (x.value === null || Number.isFinite(x.value)) &&
+        str(x.followUpDate) && str(x.nextStep) && str(x.customerId) && ids(x.contactIds),
+    );
+  if (!ok) return null;
+  return { ...d, currency: CURRENCIES.includes(d.currency) ? d.currency : "USD" };
+}

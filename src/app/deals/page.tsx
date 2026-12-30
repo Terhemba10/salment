@@ -1,0 +1,72 @@
+"use client";
+import { useState } from "react";
+import RecordPage from "@/components/RecordPage";
+import { contactNames, customerName, money, pipeline, todayISO, isOpen } from "@/lib/data";
+import { commit } from "@/lib/store";
+import { Data, Deal, Stage, STAGES } from "@/lib/types";
+
+function Board({ data, ids, edit }: { data: Data; ids: Set<string>; edit: (id: string) => void }) {
+  const today = todayISO();
+  const move = (deal: Deal, stage: Stage) => commit([{ op: "save", kind: "deal", record: { ...deal, stage } }]);
+  return (
+    <div className="board">
+      {pipeline(data).map(({ stage, count, total }) => (
+        <section key={stage} className="column">
+          <h2>{stage}</h2>
+          <p className="muted">
+            {count} · {money(total, data.currency)}
+          </p>
+          {data.deals
+            .filter((d) => d.stage === stage && ids.has(d.id))
+            .map((d) => (
+              <article key={d.id} className="card deal">
+                <button className="link" onClick={() => edit(d.id)}>
+                  {d.name}
+                </button>
+                <span>{money(d.value, data.currency)}</span>
+                {d.customerId && <span className="muted">{customerName(data, d.customerId)}</span>}
+                {d.followUpDate && <span className={isOpen(d) && d.followUpDate <= today ? "overdue" : "muted"}>Follow up {d.followUpDate}</span>}
+                <select aria-label={`Stage of ${d.name}`} value={d.stage} onChange={(e) => move(d, e.target.value as Stage)}>
+                  {STAGES.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </article>
+            ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export default function Deals() {
+  const [view, setView] = useState<"table" | "board">("table");
+  return (
+    <RecordPage
+      kind="deal"
+      title="Deals"
+      extra={
+        <div className="tabs" role="group" aria-label="View">
+          {(["table", "board"] as const).map((v) => (
+            <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
+              {v === "table" ? "Table" : "Board"}
+            </button>
+          ))}
+        </div>
+      }
+      board={view === "board" ? (data, ids, edit) => <Board data={data} ids={ids} edit={edit} /> : undefined}
+      columns={(data) => {
+        const of = (id: string) => data.deals.find((d) => d.id === id)!;
+        return [
+          { label: "Deal", value: (id) => of(id).name },
+          { label: "Stage", value: (id) => of(id).stage },
+          { label: "Value", value: (id) => money(of(id).value, data.currency) },
+          { label: "Follow-up date", value: (id) => of(id).followUpDate },
+          { label: "Next step", value: (id) => of(id).nextStep },
+          { label: "Customer", value: (id) => customerName(data, of(id).customerId) },
+          { label: "Contacts", value: (id) => contactNames(data, of(id).contactIds).join(", ") },
+        ];
+      }}
+    />
+  );
+}
