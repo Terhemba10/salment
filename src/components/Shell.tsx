@@ -15,7 +15,6 @@ const PAGES = [
   ["/customers", "Customers"],
   ["/contacts", "Contacts"],
   ["/agent", "Agent"],
-  ["/account", "Account"],
 ] as const;
 
 export default function Shell({ children }: { children: React.ReactNode }) {
@@ -51,8 +50,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             {label}
           </Link>
         ))}
-        <p className="nav-note">{userId ? `Signed in as ${email}` : "Your records are saved only in this browser. Sign in to keep them in your account."}</p>
-        <ThemeSwitch />
+        <div className="nav-foot">
+          <p className="nav-note">{userId ? `Signed in as ${email}` : "Your records are saved only in this browser. Sign in to keep them in your account."}</p>
+          <div className="nav-account">
+            <Link href="/account" aria-current={path === "/account" ? "page" : undefined} onClick={() => setOpen(false)}>
+              Account
+            </Link>
+            <ThemeSwitch />
+          </div>
+        </div>
       </nav>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <main>

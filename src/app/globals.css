@@ -50,7 +50,10 @@ main { flex: 1; min-width: 0; padding: 24px; display: flex; flex-direction: colu
 .nav a:hover { background: var(--bg); }
 .nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.2rem; padding: 0 12px 12px; }
-.nav-note { margin-top: auto; padding: 0 12px; font-size: .8rem; color: var(--muted); }
+.nav-foot { margin-top: auto; flex-shrink: 0; border-top: 1px solid var(--line); padding-top: 10px; }
+.nav-note { margin: 0 0 8px; padding: 0 12px; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+.nav-account { display: flex; align-items: center; gap: 8px; }
+.nav-account a { flex: 1; }
 .topbar, .scrim { display: none; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -213,6 +216,4 @@ button.link.danger { color: var(--danger); }
   .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; font-size: 11pt; }
   .sheet tr { break-inside: avoid; }
 }
-.theme button { flex: 1; padding: 6px 10px; }
-.nav .theme { flex-shrink: 0; padding: 10px 4px 0; }
-.signin .theme { width: 180px; }
+button.theme { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
