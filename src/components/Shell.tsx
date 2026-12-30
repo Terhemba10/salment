@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useAccount } from "@/lib/store";
 import AuthScreen from "./AuthScreen";
 import GuestImport from "./GuestImport";
+import ThemeSwitch from "./ThemeSwitch";
 
 const PAGES = [
   ["/", "Dashboard"],
@@ -51,6 +52,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </Link>
         ))}
         <p className="nav-note">{userId ? `Signed in as ${email}` : "Your records are saved only in this browser. Sign in to keep them in your account."}</p>
+        <ThemeSwitch />
       </nav>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <main>

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { continueAsGuest, setRecovering, useAccount } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
+import ThemeSwitch from "./ThemeSwitch";
 
 type Mode = "signin" | "signup" | "forgot" | "new";
 const TITLES = { signin: "Sign in", signup: "Create your account", forgot: "Reset your password", new: "Choose a new password" };
@@ -133,6 +134,7 @@ export default function AuthScreen() {
             Back to sign in
           </button>
         </form>
+        <ThemeSwitch />
       </main>
     );
 
@@ -187,6 +189,7 @@ export default function AuthScreen() {
           Try it without an account
         </button>
       )}
+      <ThemeSwitch />
     </main>
   );
 }

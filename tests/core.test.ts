@@ -8,6 +8,7 @@ import { exampleData } from "../src/lib/examples";
 import { MAX_NOTES, MAX_RECORD_BYTES, notesOf, withNote } from "../src/lib/notes";
 import { draftRequest, mailtoUrl, parseDraftRequest, splitDraft, whatsappUrl } from "../src/lib/draft";
 import { emptyLine, lineTotal, missing, quoteTotal, validUntil, type Quote } from "../src/lib/quote";
+import { THEME_KEY, THEME_SCRIPT } from "../src/lib/theme";
 import { BUDGET_MS, failureMessage, withFallback } from "../src/lib/model-fallback";
 import { checkLimit, PER_MINUTE } from "../src/lib/rate-limit";
 
@@ -215,4 +216,14 @@ test("quotes add up only what was typed, with no invented price or tax", () => {
   assert.equal(validUntil(quote), "2027-03-02");
   assert.deepEqual(missing(quote), []);
   assert.ok(missing({ ...quote, lines: [emptyLine("no price")] }).length > 0);
+});
+
+test("dark only when chosen; the device setting is ignored", () => {
+  const theme = (saved: string | null) => {
+    const dataset: Record<string, string> = {};
+    new Function("localStorage", "document", THEME_SCRIPT)({ getItem: (k: string) => (k === THEME_KEY ? saved : null) }, { documentElement: { dataset } });
+    return dataset.theme ?? "light";
+  };
+  assert.deepEqual([theme(null), theme("light"), theme("dark")], ["light", "light", "dark"]);
+  assert.ok(!/prefers-color-scheme|matchMedia/.test(THEME_SCRIPT));
 });
