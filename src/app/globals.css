@@ -84,11 +84,30 @@ dialog label.check { flex-direction: row; gap: 8px; align-items: center; }
 .proposal dt { color: var(--muted); }
 .proposal dd { margin: 0; }
 .status { margin: 0; font-weight: 600; }
-.composer { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-.composer textarea { resize: none; }
-.tools { grid-column: 1 / -1; }
-.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; background: var(--accent-soft); border-radius: 8px; padding: 4px 4px 4px 10px; overflow-wrap: anywhere; }
-.chip audio { height: 36px; max-width: 220px; }
+.composer { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.composer-problem { margin: 0; font-size: .9rem; }
+.bar { background: var(--card); border: 1px solid #c9d0da; border-radius: 26px; padding: 6px; }
+.bar:focus-within { border-color: var(--accent); }
+.bar-row { display: flex; align-items: flex-end; gap: 4px; }
+.bar textarea { flex: 1; border: 0; background: none; resize: none; outline: none; padding: 9px 6px; line-height: 22px; max-height: 140px; }
+button.icon { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+button.icon:hover:not(:disabled), button.icon[aria-expanded="true"] { background: var(--bg); }
+button.icon.send, button.icon.send:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.attach { position: relative; }
+.menu { position: absolute; bottom: calc(100% + 12px); left: 0; z-index: 1; min-width: 180px; padding: 6px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgb(15 23 42 / .15); }
+.menu button { display: flex; align-items: center; gap: 12px; border: 0; padding: 10px 12px; text-align: left; }
+.menu button:hover { background: var(--bg); }
+@media (hover: hover) and (pointer: fine) { .menu .camera-item { display: none; } } /* a computer has no "take a photo" picker */
+.preview { position: relative; align-self: flex-start; display: inline-block; max-width: 100%; margin: 4px 4px 8px; padding-right: 14px; }
+.preview img { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
+.preview audio { display: block; height: 40px; max-width: 100%; }
+.doc { display: flex; align-items: center; gap: 8px; background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; overflow-wrap: anywhere; }
+button.remove { position: absolute; top: -6px; right: 0; width: 24px; height: 24px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+button.remove svg { width: 14px; height: 14px; }
+.rec { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px; font-variant-numeric: tabular-nums; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: blink 1.2s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 .count { font-size: .8rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
