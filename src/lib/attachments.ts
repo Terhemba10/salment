@@ -92,3 +92,22 @@ export async function fromRecording(recording: Blob): Promise<Attachment> {
     throw new Error("The voice note could not be prepared. Please record it again.");
   }
 }
+
+/** The words spoken in a voice note. */
+export async function transcribe(note: Attachment): Promise<string> {
+  const failed = "Your words could not be written out.";
+  let res: Response;
+  try {
+    res = await fetch("/api/transcribe", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ data: note.data }),
+      signal: AbortSignal.timeout(45_000),
+    });
+  } catch {
+    throw new Error(failed);
+  }
+  const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+  if (!res.ok || typeof body.text !== "string") throw new Error(body.error || failed);
+  return body.text;
+}

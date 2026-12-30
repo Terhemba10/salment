@@ -2,13 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { send } from "@/lib/agent-chat";
 import { MAX_RECORD_SECONDS } from "@/lib/attachment-rules";
-import { Attachment, fromFile, fromRecording } from "@/lib/attachments";
+import { Attachment, fromFile, fromRecording, transcribe } from "@/lib/attachments";
 import { MAX_MESSAGE_LENGTH } from "@/lib/types";
 
 const PATHS = {
   plus: "M12 5v14M5 12h14",
   mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3",
   send: "M12 19V5M6 11l6-6 6 6",
+  pause: "M9 5v14M15 5v14",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   camera: "M4 8h3l2-3h6l2 3h3v11H4ZM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
   photo: "M4 5h16v14H4ZM4 16l5-5 4 4 3-3 4 4M15.5 9h.01",
@@ -33,6 +34,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
   const [menu, setMenu] = useState(false);
   const [recording, setRecording] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const camera = useRef<HTMLInputElement>(null);
   const photos = useRef<HTMLInputElement>(null);
@@ -64,7 +66,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
-  }, [text, recording]);
+  }, [text, recording, writing]);
 
   useEffect(() => {
     if (!recording) return;
@@ -97,7 +99,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
   }
 
   function submit() {
-    if (busy || recording || preparing || (!text.trim() && !file)) return;
+    if (busy || recording || preparing || writing || (!text.trim() && !file)) return;
     deliver(text, file);
   }
 
@@ -125,6 +127,28 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
     input.current?.click();
   }
 
+  // A finished voice note becomes text in the box, where it can be read and corrected.
+  async function writeOut(note: Attachment, sendNow: boolean) {
+    setWriting(true);
+    try {
+      const heard = await transcribe(note);
+      if (gone.current) return;
+      if (!heard) return setProblem("No words could be heard. Please record it again.");
+      const all = [text.trim(), heard].filter(Boolean).join(" ");
+      if (all.length > MAX_MESSAGE_LENGTH) {
+        setText(all);
+        setProblem(`That is longer than ${MAX_MESSAGE_LENGTH} characters. Please shorten it before sending.`);
+      } else if (sendNow) deliver(all, file);
+      else setText(all);
+    } catch (e) {
+      // Keep the recording so that it is not lost: it can still be sent as a voice note.
+      setFile(note);
+      setProblem(`${(e as Error).message} You can still send the recording as it is.`);
+    } finally {
+      setWriting(false);
+    }
+  }
+
   async function startRecording() {
     if (starting.current) return;
     starting.current = true;
@@ -144,10 +168,8 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
         setRecording(false);
         const sendNow = sendAfterStop.current;
         void prepare(() => fromRecording(new Blob(chunks, { type: r.mimeType }))).then((note) => {
-          if (!note) return;
-          // At the time limit the note waits in the bar; the send button sends it straight away.
-          if (sendNow) deliver(text, note);
-          else setFile(note);
+          // At the time limit the words wait in the box instead of being sent.
+          if (note) void writeOut(note, sendNow);
         });
       };
       recorder.current = r;
@@ -162,8 +184,8 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
     }
   }
 
-  function sendRecording() {
-    sendAfterStop.current = true;
+  function stopRecording(sendNow: boolean) {
+    sendAfterStop.current = sendNow;
     if (recorder.current?.state === "recording") recorder.current.stop();
   }
 
@@ -193,6 +215,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
         </p>
       )}
       <div className="bar">
+        {(recording || writing) && text && <p className="draft">{text}</p>}
         {file && (
           <div className="preview">
             {file.mimeType.startsWith("image/") ? (
@@ -212,7 +235,11 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
           </div>
         )}
         <div className="bar-row">
-          {recording ? (
+          {writing ? (
+            <span className="rec muted" role="status">
+              Writing your words…
+            </span>
+          ) : recording ? (
             <>
               <button type="button" className="icon" onClick={discardRecording} aria-label="Delete recording" title="Delete">
                 <Icon name="trash" />
@@ -222,7 +249,10 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
                 <span role="timer">{clock(seconds)}</span>
                 <span className="muted">Recording…</span>
               </span>
-              <button type="button" className="icon send" onClick={sendRecording} aria-label="Send voice note" title="Send">
+              <button type="button" className="icon" onClick={() => stopRecording(false)} aria-label="Pause and show my words" title="Pause">
+                <Icon name="pause" />
+              </button>
+              <button type="button" className="icon send" onClick={() => stopRecording(true)} aria-label="Send voice note" title="Send">
                 <Icon name="send" />
               </button>
             </>
@@ -261,13 +291,12 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
                   }
                 }}
               />
-              {ready ? (
+              <button type="button" className="icon" onClick={() => void startRecording()} disabled={busy || preparing} aria-label="Record a voice note" title="Voice note">
+                <Icon name="mic" />
+              </button>
+              {ready && (
                 <button className="icon send" disabled={busy || preparing} aria-label="Send" title="Send">
                   <Icon name="send" />
-                </button>
-              ) : (
-                <button type="button" className="icon" onClick={() => void startRecording()} disabled={busy || preparing} aria-label="Record a voice note" title="Voice note">
-                  <Icon name="mic" />
                 </button>
               )}
             </>
