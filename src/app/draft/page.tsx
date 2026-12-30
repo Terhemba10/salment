@@ -1,0 +1,78 @@
+"use client";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import DraftEditor from "@/components/DraftEditor";
+import { Channel, CHANNELS, Draft, draftRequest, requestDraft } from "@/lib/draft";
+import { useData } from "@/lib/store";
+
+function DraftMessage() {
+  const id = useSearchParams().get("deal") ?? "";
+  const data = useData();
+  const [channel, setChannel] = useState<Channel>("WhatsApp");
+  const [result, setResult] = useState<{ channel: Channel; draft: Draft } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  if (!data) return <p className="muted">Loading…</p>;
+  const deal = data.deals.find((d) => d.id === id);
+  if (!deal)
+    return (
+      <p className="card">
+        That deal was not found. <Link href="/deals">Back to deals</Link>
+      </p>
+    );
+
+  async function write() {
+    const request = draftRequest(data!, id, channel);
+    if (!request) return;
+    setBusy(true);
+    setProblem("");
+    try {
+      setResult({ channel, draft: await requestDraft(request) });
+    } catch (e) {
+      setProblem((e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <div className="head">
+        <h1>Draft message</h1>
+        <Link href="/deals">Back to deals</Link>
+      </div>
+      <section className="card narrow">
+        <h2>{deal.name}</h2>
+        <p className="muted">
+          Written by Google Gemini from this deal&apos;s details and the customer&apos;s latest notes, which are sent to Google. It may use them to improve its products.
+        </p>
+        <div className="row">
+          <div className="tabs" role="group" aria-label="Kind of message">
+            {CHANNELS.map((c) => (
+              <button key={c} aria-pressed={channel === c} onClick={() => setChannel(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+          <button className="primary" disabled={busy} onClick={() => void write()}>
+            {busy ? "Writing…" : result ? "Write again" : "Write message"}
+          </button>
+        </div>
+        {problem && (
+          <p className="error" role="alert">
+            {problem}
+          </p>
+        )}
+        {result && <DraftEditor dealId={id} channel={result.channel} draft={result.draft} onChange={(draft) => setResult({ ...result, draft })} />}
+      </section>
+    </>
+  );
+}
+
+export default function DraftPage() {
+  return (
+    <Suspense fallback={<p className="muted">Loading…</p>}>
+      <DraftMessage />
+    </Suspense>
+  );
+}

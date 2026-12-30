@@ -6,6 +6,7 @@ import { planImport, toCsv } from "../src/lib/csv";
 import { addDays, applyChanges, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
 import { exampleData } from "../src/lib/examples";
 import { MAX_NOTES, MAX_RECORD_BYTES, notesOf, withNote } from "../src/lib/notes";
+import { draftRequest, mailtoUrl, parseDraftRequest, splitDraft, whatsappUrl } from "../src/lib/draft";
 import { BUDGET_MS, failureMessage, withFallback } from "../src/lib/model-fallback";
 import { checkLimit, PER_MINUTE } from "../src/lib/rate-limit";
 
@@ -181,4 +182,26 @@ test("agent: a note is only proposed; editing a customer keeps notes", () => {
   const read = runTool(edited, "read_notes", { customer_name: "Example Bakery Co." });
   assert.ok("result" in read && JSON.stringify(read.result).includes("Asked to ring back"));
   error("add_note", { customer_name: "Example Bakery Co.", type: "Call", text: "x".repeat(301) });
+});
+
+test("drafts send only that deal and its customer's notes", () => {
+  const data = exampleData();
+  data.customers[1].notes = [note(1, "another customer")];
+  data.customers[0].notes = [note(2, "asked about timing")];
+  const request = draftRequest(data, "ex-d1", "Email")!;
+  const sent = JSON.stringify(request);
+  assert.ok(sent.includes("asked about timing") && !sent.includes("another customer") && !sent.includes("4200"));
+  assert.deepEqual(parseDraftRequest(sent), request);
+  assert.equal(parseDraftRequest(JSON.stringify({ ...request, channel: "SMS" })), null);
+  assert.equal(parseDraftRequest(JSON.stringify({ ...request, notes: [{ when: "", type: "Call", text: "x".repeat(301) }] })), null);
+  const out = runTool(data, "draft_message", { deal_name: "Example Wi-Fi upgrade" });
+  assert.ok("draft" in out && out.draft.channel === "WhatsApp");
+});
+
+test("draft links encode the text and never guess a country code", () => {
+  assert.equal(whatsappUrl("+1 212 555 0101", "Hi & bye"), "https://wa.me/12125550101?text=Hi%20%26%20bye");
+  assert.equal(whatsappUrl("212 555 0101", "Hi"), "https://wa.me/?text=Hi");
+  assert.equal(mailtoUrl("a@b.com?bcc=x@y.com", "S", "B"), "mailto:?subject=S&body=B");
+  assert.equal(mailtoUrl("a@b.com", "S", "B"), "mailto:a@b.com?subject=S&body=B");
+  assert.deepEqual(splitDraft("Subject: Hello\n\nHi there", "Email"), { subject: "Hello", text: "Hi there" });
 });

@@ -153,3 +153,9 @@ button.remove svg { width: 14px; height: 14px; }
 .note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .notes button.link { align-self: flex-start; font-weight: 400; font-size: .85rem; }
 button.link.danger { color: var(--danger); }
+.button { display: inline-block; text-decoration: none; }
+.narrow { max-width: 620px; width: 100%; }
+.draft-editor { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.draft-editor label { display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
+.draft-editor textarea { resize: vertical; width: 100%; }
+.draft-editor p { margin: 0; }

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { findByName, isValidDate, listOf, newId } from "@/lib/data";
 import { commit, getData } from "@/lib/store";
@@ -130,6 +131,13 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
             </label>
             {checks("contactIds", "Contacts", data.contacts, old?.contactIds ?? [])}
           </>
+        )}
+        {kind === "deal" && id && (
+          <div className="row">
+            <Link className="button" href={`/draft?deal=${encodeURIComponent(id)}`}>
+              Draft message
+            </Link>
+          </div>
         )}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">

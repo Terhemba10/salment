@@ -25,6 +25,7 @@ export const DECLARATIONS = [
   tool("overdue_followups", "Open deals that are overdue (follow-up date before today), and separately those due today."),
   tool("read_notes", "Read the call, visit and message notes of one customer, newest first.", { customer_name: text("Exact name") }, ["customer_name"]),
   tool("add_note", "Propose a note on a customer's timeline.", { customer_name: text("Exact name"), type: choice(NOTE_TYPES), text: text("Up to 300 characters, only what the visitor said"), when: text("YYYY-MM-DDTHH:MM. Leave out for now.") }, ["customer_name", "type", "text"]),
+  tool("draft_message", "Show the visitor an editable follow-up message for one deal. Use this instead of writing the message yourself. The app cannot send it.", { deal_name: text("Exact name"), channel: choice(["WhatsApp", "Email"]) }, ["deal_name"]),
   tool("add_customer", "Propose a new customer, optionally with a new linked contact.", { name: text(), status: choice(STATUSES), industry: text(), contact_name: text(), contact_email: text(), contact_phone: text(), contact_job_title: text() }, ["name"]),
   tool("add_contact", "Propose a new contact.", { name: text(), ...contactFields }, ["name"]),
   tool("add_deal", "Propose a new deal.", { name: text(), ...dealFields }, ["name"]),

@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import type { Attachment } from "./attachments";
 import { fingerprint, Proposal, runTool } from "./agent-tools";
 import { todayISO } from "./data";
+import { Channel, Draft, draftRequest, requestDraft } from "./draft";
 import { commit, getData, onUserChange, ready } from "./store";
 import { supabase } from "./supabase";
 import { MAX_MESSAGE_LENGTH } from "./types";
@@ -13,6 +14,7 @@ import { MAX_MESSAGE_LENGTH } from "./types";
 export type Item = { at?: string } & (
   | { type: "user" | "agent" | "notice"; text: string }
   | { type: "proposal"; proposal: Proposal; status: "pending" | "saved" | "cancelled" | "stale" }
+  | { type: "draft"; dealId: string; channel: Channel; draft: Draft }
 );
 
 type State = { items: Item[]; busy: boolean; waiting: boolean };
@@ -94,6 +96,10 @@ export async function deleteChat(id: string) {
 
 export const answer = (approve: boolean) => decide?.(approve);
 
+/** Keeps the visitor's edits to a draft when they move between pages. */
+export const editDraft = (index: number, draft: Draft) =>
+  set({ items: state.items.map((it, i) => (i === index && it.type === "draft" ? { ...it, draft } : it)) });
+
 function trim() {
   // Drop whole old exchanges, so tool calls stay paired with their results.
   // File data is measured by the server separately, so leave it out of the text size.
@@ -113,6 +119,19 @@ async function handleCall(name: string, args: Record<string, unknown>, mine: num
   const today = todayISO();
   const outcome = runTool(getData(), name, args, today);
   if ("result" in outcome) return outcome.result;
+  if ("draft" in outcome) {
+    const { dealId, channel } = outcome.draft;
+    const request = draftRequest(getData(), dealId, channel);
+    if (!request) return { error: "That deal no longer exists." };
+    try {
+      const draft = await requestDraft(request);
+      if (mine !== session) return {};
+      add({ type: "draft", dealId, channel, draft });
+      return { shown: true, note: "The visitor can now edit, copy or open the message. Nothing was sent. Do not repeat the message." };
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
+  }
 
   const { proposal } = outcome;
   const index = state.items.length;

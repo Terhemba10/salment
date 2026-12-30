@@ -1,7 +1,8 @@
 "use client";
 import { Fragment, useEffect } from "react";
 import Link from "next/link";
-import { answer, Item, resetChat, send, useChat } from "@/lib/agent-chat";
+import DraftEditor from "@/components/DraftEditor";
+import { answer, editDraft, Item, resetChat, send, useChat } from "@/lib/agent-chat";
 import { useAccount } from "@/lib/store";
 import { dayLabel, timeLabel } from "@/lib/when";
 import Composer from "./composer";
@@ -89,7 +90,16 @@ export default function Agent() {
           return (
             <Fragment key={i}>
               {day && (!before || dayLabel(before) !== day) && <p className="day">{day}</p>}
-              {item.type === "proposal" ? <ProposalCard item={item} /> : <p className={`bubble ${item.type}`}>{item.text}</p>}
+              {item.type === "proposal" ? (
+                <ProposalCard item={item} />
+              ) : item.type === "draft" ? (
+                <div className="card">
+                  <h2>{item.channel} draft</h2>
+                  <DraftEditor dealId={item.dealId} channel={item.channel} draft={item.draft} onChange={(draft) => editDraft(i, draft)} />
+                </div>
+              ) : (
+                <p className={`bubble ${item.type}`}>{item.text}</p>
+              )}
               {item.at && item.type !== "notice" && (
                 <time className={`when ${item.type}`} dateTime={item.at}>
                   {timeLabel(item.at)}

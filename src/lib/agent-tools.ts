@@ -1,13 +1,14 @@
 // Runs the agent's tools against the visitor's records, in the browser.
 // Read tools answer at once; write tools only return a proposal for the visitor to approve.
 import { contactNames, customerName, customerTotal, dueTodayDeals, findByName, isValidDate, money, newId, norm, overdueDeals, pipeline, todayISO } from "./data";
+import { Channel, CHANNELS } from "./draft";
 import { localStamp, MAX_NOTE_LENGTH, notesOf, withNote } from "./notes";
 import { Change, Contact, Customer, Data, Deal, Kind, NOTE_TYPES, STAGES, STATUSES } from "./types";
 
 export type Args = Record<string, unknown>;
 export type Field = { label: string; before?: string; after: string };
 export type Proposal = { title: string; sections: { heading: string; fields: Field[] }[]; changes: Change[]; destructive?: boolean };
-export type Outcome = { result: Record<string, unknown> } | { proposal: Proposal };
+export type Outcome = { result: Record<string, unknown> } | { proposal: Proposal } | { draft: { dealId: string; channel: Channel } };
 
 class ToolError extends Error {}
 const fail = (m: string): never => {
@@ -138,6 +139,10 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
       const dropped = (old.notes?.length ?? 0) + 1 - record.notes!.length;
       if (dropped > 0) rows.push(["Oldest notes removed to make room", String(dropped)]);
       return { proposal: { title: `Add a note to "${old.name}"`, sections: [{ heading: "New note", fields: added(rows) }], changes: [{ op: "save", kind: "customer", record }] } };
+    }
+    case "draft_message": {
+      const deal = one(data.deals, required(args, "deal_name"), "deal");
+      return { draft: { dealId: deal.id, channel: option(args, "channel", CHANNELS) ?? "WhatsApp" } };
     }
     case "add_customer": {
       const record: Customer = { id: newId(), name: required(args, "name"), status: option(args, "status", STATUSES) ?? "Lead", industry: str(args, "industry") ?? "" };
