@@ -387,3 +387,11 @@ button.due-open:focus-visible::after { outline: 2px solid var(--accent); outline
 .chat-table thead th { background: var(--subtle); font-size: var(--text-label); }
 .chat-table tbody tr:last-child td { border-bottom: 0; }
 .chat-table tfoot th { border-top: 2px solid var(--line); border-bottom: 0; }
+/* Spreadsheet preview and import */
+.import-dialog { width: min(760px, calc(100% - 24px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.import-dialog h2 { overflow-wrap: anywhere; margin-top: 0; }
+.import-dialog .chat-table { margin-top: 10px; }
+.mapping { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mapping li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; overflow-wrap: anywhere; }
+.import-dialog label.inline { flex-direction: row; align-items: center; gap: 8px; }
+.import-dialog label.inline svg { width: 17px; height: 17px; }

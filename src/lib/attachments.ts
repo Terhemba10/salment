@@ -48,7 +48,7 @@ export async function fromFile(file: File): Promise<Attachment> {
     if (file.size > MAX_TEXT_BYTES) throw new Error("Text and CSV files can be up to 100 KB.");
     return { name, mimeType: "text/plain", data: await base64(file) };
   }
-  throw new Error("Please attach a picture, PDF, text or CSV file. Save Word or Excel files as PDF or CSV first.");
+  throw new Error("Please attach a picture, PDF, text or CSV file. Save Word or older Excel files as PDF, CSV or .xlsx first.");
 }
 
 /** Gemini reads WAV, but browsers record other formats, so convert to 16 kHz mono WAV. */

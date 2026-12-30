@@ -30,7 +30,7 @@ export function reportCsv(data: Data, deals: Deal[]): string {
   return Papa.unparse({ fields: ["date_won", "deal", "customer", "value", "currency"], data: rows.map((r) => r.map(guard)) });
 }
 
-export type ImportPlan = { changes: Change[]; skipped: string[]; warnings: string[] };
+export type ImportPlan = { changes: Change[]; skipped: string[]; warnings: string[]; duplicates: number }; // duplicates are also in skipped
 
 /** Works out what an import would add. Nothing is saved here; existing records are never overwritten. */
 export function planImport(data: Data, kind: Kind, text: string): ImportPlan {
@@ -39,7 +39,7 @@ export function planImport(data: Data, kind: Kind, text: string): ImportPlan {
     skipEmptyLines: "greedy",
     transformHeader: (h) => norm(h).replace(/\s+/g, "_"),
   });
-  const plan: ImportPlan = { changes: [], skipped: [], warnings: [] };
+  const plan: ImportPlan = { changes: [], skipped: [], warnings: [], duplicates: 0 };
   if (!parsed.meta.fields?.includes("name")) {
     plan.skipped.push(`The file needs a header row with these columns: ${COLUMNS[kind].join(", ")}`);
     return plan;
@@ -53,10 +53,19 @@ export function planImport(data: Data, kind: Kind, text: string): ImportPlan {
 
   parsed.data.forEach((raw, index) => {
     const row = index + 2;
-    const get = (k: string) => unguard((raw[k] ?? "").trim()).slice(0, 500);
+    // Long cells are cut, which also keeps every record well inside the database's size limit.
+    let cut = false;
+    const get = (k: string) => {
+      const v = unguard((raw[k] ?? "").trim());
+      cut ||= v.length > 500;
+      return v.slice(0, 500);
+    };
     const name = get("name");
     if (!name) return void plan.skipped.push(`Row ${row}: no name`);
-    if (seen.has(norm(name))) return void plan.skipped.push(`Row ${row}: "${name}" already exists`);
+    if (seen.has(norm(name))) {
+      plan.duplicates++;
+      return void plan.skipped.push(`Row ${row}: "${name}" already exists`);
+    }
 
     const link = (list: { id: string; name: string }[], value: string, label: string): string => {
       const found = findByName(list, value);
@@ -105,6 +114,7 @@ export function planImport(data: Data, kind: Kind, text: string): ImportPlan {
         },
       });
     }
+    if (cut) plan.warnings.push(`Row ${row}: long text was shortened to 500 characters`);
     seen.add(norm(name));
   });
   return plan;

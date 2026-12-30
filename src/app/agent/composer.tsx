@@ -1,9 +1,12 @@
 "use client";
 import { ArrowUp, Camera, FileText, Image as ImageIcon, Mic, Pause, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { send } from "@/lib/agent-chat";
+import ImportDialog from "@/components/ImportDialog";
+import { note, send } from "@/lib/agent-chat";
 import { MAX_RECORD_SECONDS } from "@/lib/attachment-rules";
 import { Attachment, fromFile, fromRecording, transcribe } from "@/lib/attachments";
+import { readSheets } from "@/lib/read-sheet";
+import type { Sheet } from "@/lib/sheets";
 import { MAX_MESSAGE_LENGTH } from "@/lib/types";
 
 const ICONS = { plus: Plus, mic: Mic, send: ArrowUp, pause: Pause, trash: Trash2, camera: Camera, photo: ImageIcon, file: FileText, close: X };
@@ -19,6 +22,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
   const [text, setText] = useState("");
   const [file, setFile] = useState<Attachment | null>(null);
   const [problem, setProblem] = useState("");
+  const [spreadsheet, setSpreadsheet] = useState<{ name: string; sheets: Sheet[] } | null>(null);
   const [menu, setMenu] = useState(false);
   const [recording, setRecording] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -107,7 +111,29 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
   function chosen(e: React.ChangeEvent<HTMLInputElement>) {
     const picked = e.target.files?.[0];
     e.target.value = "";
-    if (picked) void prepare(() => fromFile(picked)).then((made) => made && setFile(made));
+    if (!picked) return;
+    // Spreadsheets are opened here first, to be looked at, asked about or imported.
+    if (/\.(xlsx|csv)$/i.test(picked.name)) return void openSpreadsheet(picked);
+    void prepare(() => fromFile(picked)).then((made) => made && setFile(made));
+  }
+
+  async function openSpreadsheet(picked: File) {
+    setProblem("");
+    setPreparing(true);
+    try {
+      const sheets = await readSheets(picked);
+      if (!sheets.length) setProblem("That file has no sheets.");
+      else setSpreadsheet({ name: picked.name.slice(-80), sheets });
+    } catch (e) {
+      setProblem((e as Error).message);
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  function ask(name: string, csv: string) {
+    setSpreadsheet(null);
+    void prepare(() => fromFile(new File([csv], name, { type: "text/csv" }))).then((made) => made && setFile(made));
   }
 
   function choose(input: React.RefObject<HTMLInputElement | null>) {
@@ -190,6 +216,19 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
   const ready = !!text.trim() || !!file;
 
   return (
+    <>
+    {spreadsheet && (
+      <ImportDialog
+        file={spreadsheet.name}
+        sheets={spreadsheet.sheets}
+        onAsk={ask}
+        onClose={() => setSpreadsheet(null)}
+        onDone={(message) => {
+          setSpreadsheet(null);
+          note(message);
+        }}
+      />
+    )}
     <form
       className="composer"
       onSubmit={(e) => {
@@ -293,7 +332,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
       </div>
       <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={chosen} />
       <input ref={photos} type="file" hidden accept="image/*" onChange={chosen} />
-      <input ref={documents} type="file" hidden accept="application/pdf,text/plain,text/csv,.pdf,.csv,.txt,.md" onChange={chosen} />
+      <input ref={documents} type="file" hidden accept="application/pdf,text/plain,text/csv,.pdf,.csv,.txt,.md,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={chosen} />
       {text.length >= MAX_MESSAGE_LENGTH * 0.8 && (
         <span className="muted count">
           {text.length}/{MAX_MESSAGE_LENGTH}
@@ -301,5 +340,6 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
         </span>
       )}
     </form>
+    </>
   );
 }
