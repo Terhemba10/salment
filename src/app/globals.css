@@ -292,6 +292,6 @@ button.theme { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border-rad
 .empty { display: flex; align-items: center; gap: 12px; margin: 0; padding: 6px 0; }
 /* Phone: the pipeline total and email addresses get a full row, so neither breaks in the middle. */
 @media (max-width: 720px) {
-  .stats .stat:first-child { grid-column: 1 / -1; }
+  .stats .stat:first-child, .stats .stat:last-child { grid-column: 1 / -1; }
   .table-wrap td[data-label="Email"] { grid-column: 1 / -1; }
 }
