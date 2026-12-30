@@ -377,3 +377,13 @@ button.due-open:focus-visible::after { outline: 2px solid var(--accent); outline
   .due-side { grid-column: 2 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
   .due-actions { grid-column: 1 / -1; }
 }
+/* Tables in the chat: they scroll inside their own box. */
+.chat-table { min-width: 0; max-width: 100%; align-self: stretch; }
+.chat-table h2 { margin-top: 0; }
+.chat-table .scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); margin-bottom: 10px; }
+.chat-table table { width: max-content; min-width: 100%; border-collapse: collapse; margin: 0; }
+.chat-table th, .chat-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; max-width: 260px; overflow-wrap: anywhere; }
+.chat-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chat-table thead th { background: var(--subtle); font-size: var(--text-label); }
+.chat-table tbody tr:last-child td { border-bottom: 0; }
+.chat-table tfoot th { border-top: 2px solid var(--line); border-bottom: 0; }

@@ -10,6 +10,9 @@ import { draftRequest, mailtoUrl, parseDraftRequest, splitDraft, whatsappUrl } f
 import { emptyLine, lineTotal, missing, quoteTotal, validUntil, type Quote } from "../src/lib/quote";
 import { calendarPeriod, customPeriod, salesReport, targetProgress, type Period } from "../src/lib/report";
 import { contactLines, hasDetails, parseDetails } from "../src/lib/details";
+import { strFromU8, unzipSync } from "fflate";
+import writeXlsx from "write-excel-file/node";
+import { buildTable, excelRows, tableText, type ChatTable } from "../src/lib/tables";
 import { THEME_KEY, THEME_SCRIPT } from "../src/lib/theme";
 import { BUDGET_MS, failureMessage, withFallback } from "../src/lib/model-fallback";
 import { checkLimit, PER_MINUTE } from "../src/lib/rate-limit";
@@ -341,4 +344,29 @@ test("days overdue counts whole days across months and years", () => {
   assert.equal(daysBetween("2026-12-31", "2027-01-01"), 1);
   assert.equal(daysBetween("2026-03-07", "2026-03-09"), 2);
   assert.equal(daysBetween("2026-05-05", "2026-05-05"), 0);
+});
+
+test("chat tables are built from the records, with totals", () => {
+  const data = exampleData();
+  const t = buildTable(data, { view: "deals_by_customer" }, "2026-12-31");
+  assert.equal(t.total![0], `Total (${t.rows.length})`);
+  assert.equal(t.total![1], data.deals.length);
+  assert.equal(t.total![2], data.deals.reduce((s, d) => s + (d.value ?? 0), 0));
+  const open = buildTable(data, { view: "deals", filter: "open", customer: "Example Bakery Co." }, "2026-12-31");
+  assert.deepEqual(open.rows.map((r) => r[0]), ["Example Wi-Fi upgrade"]);
+  assert.equal(open.total, undefined);
+  const out = runTool(data, "show_table", { view: "deals", rows: [["made up", 1]] }, "2026-12-31");
+  assert.ok("table" in out);
+  assert.equal(out.table.rows.length, data.deals.length);
+  error("show_table", { view: "deals", customer_name: "Nobody" });
+});
+
+const risky: ChatTable = { title: "t", currency: "USD", columns: [{ label: "Name", kind: "text" }, { label: "Value", kind: "money" }], rows: [["=1+1", -5], ["+x", 2], ["-x", 3], ["@x", 4], ["a\tb", null]] };
+
+test("copied and downloaded cells never run as formulas", async () => {
+  assert.deepEqual(tableText(risky).split("\n"), ["Name\tValue", "'=1+1\t-5", "'+x\t2", "'-x\t3", "'@x\t4", "a b\t"]);
+  const file = await writeXlsx(excelRows(risky)).toBuffer();
+  const xml = Object.entries(unzipSync(file)).filter(([name]) => name.endsWith(".xml")).map(([, bytes]) => strFromU8(bytes)).join("");
+  assert.ok(!xml.includes("<f>"), "no formula cells");
+  assert.ok(xml.includes("=1+1"));
 });

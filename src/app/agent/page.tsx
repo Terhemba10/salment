@@ -3,6 +3,7 @@ import { CalendarClock, ChartColumn, Check, SquarePen, UserPlus, X } from "lucid
 import Image from "next/image";
 import { Fragment, useEffect } from "react";
 import DraftEditor from "@/components/DraftEditor";
+import TableCard from "@/components/TableCard";
 import { answer, editDraft, Item, resetChat, send, useChat } from "@/lib/agent-chat";
 import { leaveGuest, useAccount } from "@/lib/store";
 import { dayLabel, timeLabel } from "@/lib/when";
@@ -113,6 +114,8 @@ export default function Agent() {
               {day && (!before || dayLabel(before) !== day) && <p className="day">{day}</p>}
               {item.type === "proposal" ? (
                 <ProposalCard item={item} />
+              ) : item.type === "table" ? (
+                <TableCard table={item.table} />
               ) : item.type === "draft" ? (
                 <div className="card">
                   <h2>{item.channel} draft</h2>

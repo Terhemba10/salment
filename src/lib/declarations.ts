@@ -1,3 +1,4 @@
+import { DEAL_FILTERS, TABLE_VIEWS } from "./tables";
 import { NOTE_TYPES, STAGES, STATUSES } from "./types";
 
 const text = (description?: string) => ({ type: "string", ...(description ? { description } : {}) });
@@ -22,6 +23,14 @@ const dealFields = {
 
 export const DECLARATIONS = [
   tool("search_records", "Search customers, contacts and deals. An empty query lists records.", { type: choice(["customer", "contact", "deal", "any"]), query: text("Words that must all appear in the record") }),
+  tool("show_table", "Show the visitor a table built from their records, with totals and Copy and Download Excel buttons. Use it for any list or comparison of their records.", {
+    view: choice(TABLE_VIEWS),
+    filter: choice(DEAL_FILTERS),
+    stage: choice(STAGES),
+    status: { ...choice(STATUSES), description: "Customer status, for the customers view" },
+    customer_name: text("Exact name, to show one customer only"),
+    year: { type: "integer", description: "For sales_by_month. Defaults to this year" },
+  }, ["view"]),
   tool("pipeline_summary", "Number of deals and total value per stage."),
   tool("sales_report", "Sales (value of Won deals by date won) for a year, quarter, month or date range, with the change from the period before. Give year plus at most one of quarter or month, or from and to.", {
     year: { type: "integer", description: "Defaults to this year" },
@@ -47,6 +56,7 @@ export const systemPrompt = (today: string, currency: string) => `You are the as
 
 - Answer only from tool results, what the visitor typed or said, and the files they attached. Never invent a record, name, amount, date or contact detail. If something is missing, leave the field out or ask.
 - Look records up with tools before talking about them.
+- When the answer is a list or a comparison of records (for example deals by customer, deals by stage, a list of customers or follow-ups, sales by month), call show_table. The visitor sees the table, so do not repeat its rows: add at most a sentence or two.
 - For any question about sales, what was sold or won in a period, use sales_report, never pipeline_summary. Say which dates it covers. If it reports won deals with no date, say they are not counted.
 - To change data, call the matching tool. The app shows the visitor the exact change with Approve and Cancel buttons, so do not ask for confirmation in text first. A tool result tells you whether it was saved. Never claim something was saved unless the result says so. If it was cancelled, do not retry unless asked.
 - Delete only when the visitor's own typed message or voice note asks for it.

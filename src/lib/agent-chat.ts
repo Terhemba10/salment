@@ -6,6 +6,7 @@ import type { Attachment } from "./attachments";
 import { fingerprint, Proposal, runTool } from "./agent-tools";
 import { todayISO } from "./data";
 import { Channel, Draft, draftRequest, requestDraft } from "./draft";
+import type { ChatTable } from "./tables";
 import { commit, getData, onUserChange, ready } from "./store";
 import { supabase } from "./supabase";
 import { MAX_MESSAGE_LENGTH } from "./types";
@@ -15,6 +16,7 @@ export type Item = { at?: string } & (
   | { type: "user" | "agent" | "notice"; text: string }
   | { type: "proposal"; proposal: Proposal; status: "pending" | "saved" | "cancelled" | "stale" }
   | { type: "draft"; dealId: string; channel: Channel; draft: Draft }
+  | { type: "table"; table: ChatTable }
 );
 
 type State = { items: Item[]; busy: boolean; waiting: boolean };
@@ -53,6 +55,12 @@ export function resetChat() {
 onUserChange(resetChat);
 
 export type SavedChat = { id: string; title: string; updated_at: string };
+
+/** A line from the app itself, such as the result of an import. */
+export function note(text: string) {
+  add({ type: "notice", text });
+  void saveChat();
+}
 
 /** Keeps the chat in the account's history. Files are not stored, only the words. */
 async function saveChat() {
@@ -119,6 +127,19 @@ async function handleCall(name: string, args: Record<string, unknown>, mine: num
   const today = todayISO();
   const outcome = runTool(getData(), name, args, today);
   if ("result" in outcome) return outcome.result;
+  if ("table" in outcome) {
+    const { table } = outcome;
+    add({ type: "table", table });
+    return {
+      shown: true,
+      note: "The visitor sees this table with its totals. Do not repeat its rows.",
+      title: table.title,
+      columns: table.columns.map((x) => x.label),
+      rows: table.rows.slice(0, 20).map((r) => r.map((v) => (typeof v === "string" ? v.slice(0, 100) : v))),
+      row_count: table.rows.length + (table.more ?? 0),
+      totals: table.total ?? null,
+    };
+  }
   if ("draft" in outcome) {
     const { dealId, channel } = outcome.draft;
     const request = draftRequest(getData(), dealId, channel);

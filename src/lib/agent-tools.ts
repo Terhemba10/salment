@@ -3,13 +3,14 @@
 import { contactNames, customerName, customerTotal, dueTodayDeals, findByName, isValidDate, money, newId, norm, overdueDeals, pipeline, todayISO, withWonDate } from "./data";
 import { Channel, CHANNELS } from "./draft";
 import { localStamp, MAX_NOTE_LENGTH, notesOf, withNote } from "./notes";
+import { buildTable, ChatTable, DEAL_FILTERS, TABLE_VIEWS } from "./tables";
 import { calendarPeriod, customPeriod, monthLabel, Period, salesReport } from "./report";
 import { Change, Contact, Customer, Data, Deal, Kind, NOTE_TYPES, STAGES, STATUSES } from "./types";
 
 export type Args = Record<string, unknown>;
 export type Field = { label: string; before?: string; after: string };
 export type Proposal = { title: string; sections: { heading: string; fields: Field[] }[]; changes: Change[]; destructive?: boolean };
-export type Outcome = { result: Record<string, unknown> } | { proposal: Proposal } | { draft: { dealId: string; channel: Channel } };
+export type Outcome = { result: Record<string, unknown> } | { proposal: Proposal } | { draft: { dealId: string; channel: Channel } } | { table: ChatTable };
 
 class ToolError extends Error {}
 const fail = (m: string): never => {
@@ -160,6 +161,23 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
           won_deals_with_no_date_not_counted: r.undated.length,
         },
       };
+    }
+    case "show_table": {
+      const view = option(args, "view", TABLE_VIEWS) ?? fail("view is required");
+      const customer = str(args, "customer_name");
+      const table = buildTable(
+        data,
+        {
+          view,
+          filter: option(args, "filter", DEAL_FILTERS),
+          stage: option(args, "stage", STAGES),
+          status: option(args, "status", STATUSES),
+          customer: customer ? one(data.customers, customer, "customer").name : undefined,
+          year: whole(args, "year", 1900, 3000),
+        },
+        today,
+      );
+      return { table };
     }
     case "read_notes": {
       const customer = one(data.customers, required(args, "customer_name"), "customer");
