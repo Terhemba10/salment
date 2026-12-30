@@ -9,6 +9,7 @@ import GuestImport from "./GuestImport";
 
 const PAGES = [
   ["/", "Dashboard"],
+  ["/today", "Today"],
   ["/deals", "Deals"],
   ["/customers", "Customers"],
   ["/contacts", "Contacts"],

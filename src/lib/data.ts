@@ -63,6 +63,21 @@ const dueBy = (data: Data, today: string) =>
 export const overdueDeals = (data: Data, today = todayISO()) => dueBy(data, today).filter((d) => d.followUpDate < today);
 export const dueTodayDeals = (data: Data, today = todayISO()) => dueBy(data, today).filter((d) => d.followUpDate === today);
 
+/** YYYY-MM-DD a number of days after another. */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Open deals to follow up after today, within the next 7 days, soonest first. */
+export function upcomingDeals(data: Data, today = todayISO()) {
+  const last = addDays(today, 7);
+  return data.deals
+    .filter((d) => isOpen(d) && d.followUpDate > today && d.followUpDate <= last)
+    .sort((a, b) => a.followUpDate.localeCompare(b.followUpDate));
+}
+
 export const hasRecords = (data: Data) => data.customers.length + data.contacts.length + data.deals.length > 0;
 
 /**

@@ -36,6 +36,7 @@ main { flex: 1; min-width: 0; padding: 24px; display: flex; flex-direction: colu
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.follow-actions { margin-top: 6px; }
 button, .button, input, select, textarea { font: inherit; color: inherit; }
 button, .button { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
 button:hover:not(:disabled), .button:hover { border-color: var(--accent); }

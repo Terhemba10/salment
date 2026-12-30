@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { runTool, type Proposal } from "../src/lib/agent-tools";
 import { parseChatRequest } from "../src/lib/chat-request";
 import { planImport, toCsv } from "../src/lib/csv";
-import { applyChanges, dueTodayDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
+import { addDays, applyChanges, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
 import { exampleData } from "../src/lib/examples";
 import { BUDGET_MS, failureMessage, withFallback } from "../src/lib/model-fallback";
 import { checkLimit, PER_MINUTE } from "../src/lib/rate-limit";
@@ -144,4 +144,14 @@ test("server accepts allowed attachments only, within the size limit", () => {
   assert.ok("error" in req("user", "image/png", "not base64!"));
   assert.ok("error" in req("model", "image/png", "aaaa"));
   assert.ok("error" in req("user", "application/pdf", "a".repeat(3_600_001)));
+});
+
+test("next 7 days: after today, open deals only, soonest first", () => {
+  assert.equal(addDays("2026-12-30", 7), "2027-01-06");
+  assert.deepEqual(upcomingDeals(exampleData()).map((d) => d.id), ["ex-d2", "ex-d4"]);
+  const data = exampleData();
+  const today = "2027-03-01";
+  data.deals = [0, 1, 7, 8].map((n) => ({ ...data.deals[0], id: `d${n}`, followUpDate: addDays(today, n) }));
+  data.deals.push({ ...data.deals[0], id: "won", stage: "Won", followUpDate: addDays(today, 2) });
+  assert.deepEqual(upcomingDeals(data, today).map((d) => d.id), ["d1", "d7"]);
 });
