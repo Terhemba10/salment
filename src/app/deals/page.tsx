@@ -1,4 +1,5 @@
 "use client";
+import { Fragment } from "react";
 import { useState } from "react";
 import { Named, StageBadge } from "@/components/Badges";
 import RecordPage from "@/components/RecordPage";
@@ -73,7 +74,22 @@ export default function Deals() {
           },
           { label: "Next step", value: (id) => of(id).nextStep },
           { label: "Customer", value: (id) => customerName(data, of(id).customerId), render: (id) => <Named name={customerName(data, of(id).customerId)} /> },
-          { label: "Contacts", value: (id) => contactNames(data, of(id).contactIds).join(", ") },
+          {
+            label: "Contacts",
+            value: (id) => contactNames(data, of(id).contactIds).join(", "),
+            render: (id) => (
+              <span className="people">
+                {contactNames(data, of(id).contactIds).map((name, i, all) => (
+                  <Fragment key={i}>
+                    <span>
+                      {name}
+                      {i < all.length - 1 && ","}
+                    </span>{" "}
+                  </Fragment>
+                ))}
+              </span>
+            ),
+          },
         ];
       }}
     />

@@ -241,5 +241,9 @@ test("dashboard greeting and summary lines come from the records", () => {
   const lines = summaryLines(exampleData());
   assert.equal(lines.overdue, "1 needs a call today");
   assert.equal(lines.customers, "2 active");
+  assert.equal(lines.pipeline, `${upcomingDeals(exampleData()).length} to follow up in the next 7 days`);
+  const unpriced = exampleData();
+  unpriced.deals[0].value = null;
+  assert.equal(summaryLines(unpriced).pipeline, "1 open deal without a value");
   assert.equal(summaryLines(emptyData()).pipeline, "No open deals yet");
 });

@@ -54,7 +54,7 @@ export default function Dashboard() {
           <h2>Pipeline by stage</h2>
           <ul className="chart">
             {stages.map((s) => (
-              <li key={s.stage}>
+              <li key={s.stage} data-stage={s.stage}>
                 <span>
                   {s.stage} <span className="muted">· {s.count}</span>
                 </span>

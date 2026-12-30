@@ -80,11 +80,12 @@ export function summaryLines(data: Data, today = todayISO()) {
   const open = data.deals.filter(isOpen);
   const unpriced = open.filter((d) => d.value === null).length;
   const undated = open.filter((d) => !d.followUpDate).length;
+  const soon = upcomingDeals(data, today).length;
   const due = dueTodayDeals(data, today).length;
   const active = data.customers.filter((c) => c.status === "Active").length;
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   return {
-    pipeline: unpriced ? `${count(unpriced, "open deal")} without a value` : open.length ? "Every open deal has a value" : "No open deals yet",
+    pipeline: unpriced ? `${count(unpriced, "open deal")} without a value` : open.length ? `${soon} to follow up in the next 7 days` : "No open deals yet",
     open: undated ? `${undated} with no follow-up date` : open.length ? "All have a follow-up date" : "Add a deal to start",
     overdue: due ? `${due} ${due === 1 ? "needs" : "need"} a call today` : "Nothing more is due today",
     customers: data.customers.length ? `${active} active` : "Add your first customer",
