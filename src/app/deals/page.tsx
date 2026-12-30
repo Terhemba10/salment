@@ -25,7 +25,7 @@ function Board({ data, ids, edit }: { data: Data; ids: Set<string>; edit: (id: s
                 </button>
                 <span>{money(d.value, data.currency)}</span>
                 {d.customerId && <span className="muted">{customerName(data, d.customerId)}</span>}
-                {d.followUpDate && <span className={isOpen(d) && d.followUpDate <= today ? "overdue" : "muted"}>Follow up {d.followUpDate}</span>}
+                {d.followUpDate && <span className={isOpen(d) && d.followUpDate < today ? "overdue" : "muted"}>Follow up {isOpen(d) && d.followUpDate === today ? "today" : d.followUpDate}</span>}
                 <select aria-label={`Stage of ${d.name}`} value={d.stage} onChange={(e) => move(d, e.target.value as Stage)}>
                   {STAGES.map((s) => (
                     <option key={s}>{s}</option>

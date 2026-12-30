@@ -22,7 +22,7 @@ const dealFields = {
 export const DECLARATIONS = [
   tool("search_records", "Search customers, contacts and deals. An empty query lists records.", { type: choice(["customer", "contact", "deal", "any"]), query: text("Words that must all appear in the record") }),
   tool("pipeline_summary", "Number of deals and total value per stage."),
-  tool("overdue_followups", "Open deals whose follow-up date is today or earlier."),
+  tool("overdue_followups", "Open deals that are overdue (follow-up date before today), and separately those due today."),
   tool("add_customer", "Propose a new customer, optionally with a new linked contact.", { name: text(), status: choice(STATUSES), industry: text(), contact_name: text(), contact_email: text(), contact_phone: text(), contact_job_title: text() }, ["name"]),
   tool("add_contact", "Propose a new contact.", { name: text(), ...contactFields }, ["name"]),
   tool("add_deal", "Propose a new deal.", { name: text(), ...dealFields }, ["name"]),

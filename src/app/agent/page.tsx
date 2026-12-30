@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect } from "react";
 import Link from "next/link";
 import { answer, Item, resetChat, send, useChat } from "@/lib/agent-chat";
 import { useAccount } from "@/lib/store";
@@ -50,11 +50,11 @@ function ProposalCard({ item }: { item: Extract<Item, { type: "proposal" }> }) {
 
 export default function Agent() {
   const { items, busy, waiting } = useChat();
-  const end = useRef<HTMLDivElement>(null);
   const { known, userId } = useAccount();
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  }, [items.length, busy]);
+    // The very bottom of the page, so the message bar never covers the newest message or its buttons.
+    if (items.length) window.scrollTo(0, document.documentElement.scrollHeight);
+  }, [items.length, busy, waiting]);
 
   return (
     <div className="agent">
@@ -99,7 +99,6 @@ export default function Agent() {
           );
         })}
         {busy && !waiting && <p className="bubble agent muted">Working…</p>}
-        <div ref={end} />
       </div>
       <Composer busy={busy} waiting={waiting} />
     </div>

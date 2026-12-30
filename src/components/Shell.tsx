@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useAccount } from "@/lib/store";
 import AuthScreen from "./AuthScreen";
+import GuestImport from "./GuestImport";
 
 const PAGES = [
   ["/", "Dashboard"],
@@ -57,6 +58,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             {problem}
           </p>
         )}
+        <GuestImport />
         {children}
       </main>
     </div>

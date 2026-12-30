@@ -1,6 +1,6 @@
 // Runs the agent's tools against the visitor's records, in the browser.
 // Read tools answer at once; write tools only return a proposal for the visitor to approve.
-import { contactNames, customerName, customerTotal, findByName, isValidDate, money, newId, norm, overdueDeals, pipeline, todayISO } from "./data";
+import { contactNames, customerName, customerTotal, dueTodayDeals, findByName, isValidDate, money, newId, norm, overdueDeals, pipeline, todayISO } from "./data";
 import { Change, Contact, Customer, Data, Deal, Kind, STAGES, STATUSES } from "./types";
 
 export type Args = Record<string, unknown>;
@@ -114,7 +114,8 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
       return { result: { currency: data.currency, stages: pipeline(data) } };
     case "overdue_followups": {
       const list = overdueDeals(data, today);
-      return { result: { today, found: list.length, deals: list.slice(0, 30).map(readDeal) } };
+      const dueToday = dueTodayDeals(data, today);
+      return { result: { today, overdue: list.length, overdue_deals: list.slice(0, 30).map(readDeal), due_today: dueToday.length, due_today_deals: dueToday.slice(0, 30).map(readDeal) } };
     }
     case "add_customer": {
       const record: Customer = { id: newId(), name: required(args, "name"), status: option(args, "status", STATUSES) ?? "Lead", industry: str(args, "industry") ?? "" };

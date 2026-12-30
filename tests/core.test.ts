@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { runTool, type Proposal } from "../src/lib/agent-tools";
 import { parseChatRequest } from "../src/lib/chat-request";
 import { planImport, toCsv } from "../src/lib/csv";
-import { applyChanges, emptyData, overdueDeals, parseData } from "../src/lib/data";
+import { applyChanges, dueTodayDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
 import { exampleData } from "../src/lib/examples";
 import { BUDGET_MS, failureMessage, withFallback } from "../src/lib/model-fallback";
 import { checkLimit, PER_MINUTE } from "../src/lib/rate-limit";
@@ -49,8 +49,20 @@ test("update shows before and after; delete unlinks", () => {
   assert.equal(next.deals.find((d) => d.id === "ex-d1")!.customerId, "");
 });
 
-test("overdue ignores won and lost, includes today", () => {
-  assert.deepEqual(overdueDeals(exampleData()).map((d) => d.id), ["ex-d1", "ex-d3"]);
+test("overdue ignores won and lost, and today is due, not overdue", () => {
+  assert.deepEqual(overdueDeals(exampleData()).map((d) => d.id), ["ex-d1"]);
+  assert.deepEqual(dueTodayDeals(exampleData()).map((d) => d.id), ["ex-d3"]);
+});
+
+test("only the visitor's own records are copied to an account, with the examples they link to", () => {
+  const data = exampleData();
+  assert.deepEqual(ownRecords(data), { ...emptyData(data.currency) });
+  data.deals.push({ id: "mine", name: "Mine", stage: "Won", value: 5, followUpDate: "", nextStep: "", customerId: data.customers[0].id, contactIds: [data.contacts[0].id] });
+  const own = ownRecords(data);
+  assert.deepEqual(own.deals.map((d) => d.id), ["mine"]);
+  assert.ok(own.contacts.some((c) => c.id === data.contacts[0].id));
+  assert.ok(own.customers.some((c) => c.id === data.customers[0].id));
+  assert.ok(parseData(own));
 });
 
 test("CSV export then import restores records and links", () => {

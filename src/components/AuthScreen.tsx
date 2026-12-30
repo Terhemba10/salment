@@ -111,6 +111,13 @@ export default function AuthScreen() {
           <p>
             We emailed <strong>{pending}</strong>. Type the code from that email. If it has a link instead of a code, open the link.
           </p>
+          <p className="muted">
+            Nothing arrived? You may already have an account.{" "}
+            <button type="button" className="link" onClick={() => show("forgot")}>
+              Reset your password
+            </button>{" "}
+            or go back and sign in.
+          </p>
           <label>
             Code
             <input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,12}" maxLength={12} />

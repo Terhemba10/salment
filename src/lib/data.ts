@@ -54,10 +54,30 @@ export function isValidDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-export const overdueDeals = (data: Data, today = todayISO()) =>
+/** Open deals whose follow-up date has arrived, oldest first. */
+const dueBy = (data: Data, today: string) =>
   data.deals
     .filter((d) => isOpen(d) && d.followUpDate !== "" && d.followUpDate <= today)
     .sort((a, b) => a.followUpDate.localeCompare(b.followUpDate));
+
+export const overdueDeals = (data: Data, today = todayISO()) => dueBy(data, today).filter((d) => d.followUpDate < today);
+export const dueTodayDeals = (data: Data, today = todayISO()) => dueBy(data, today).filter((d) => d.followUpDate === today);
+
+export const hasRecords = (data: Data) => data.customers.length + data.contacts.length + data.deals.length > 0;
+
+/**
+ * The records a visitor added themselves, without the made-up examples.
+ * An example that one of their records is linked to comes too, so no link is lost.
+ */
+export function ownRecords(data: Data): Data {
+  const own = (r: { id: string }) => !r.id.startsWith("ex-");
+  const deals = data.deals.filter(own);
+  const usedContacts = new Set(deals.flatMap((d) => d.contactIds));
+  const contacts = data.contacts.filter((c) => own(c) || usedContacts.has(c.id));
+  const usedCustomers = new Set([...deals.map((d) => d.customerId), ...contacts.flatMap((c) => c.customerIds)]);
+  const customers = data.customers.filter((c) => own(c) || usedCustomers.has(c.id));
+  return { customers, contacts, deals, currency: data.currency };
+}
 
 export const pipeline = (data: Data) =>
   STAGES.map((stage) => {

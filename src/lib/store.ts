@@ -2,7 +2,7 @@
 // Signed out: records live only in this browser's localStorage.
 // Signed in: they live in the account's private rows in the database.
 import { useSyncExternalStore } from "react";
-import { applyChanges, emptyData, parseData } from "./data";
+import { applyChanges, emptyData, hasRecords, ownRecords, parseData } from "./data";
 import { exampleData } from "./examples";
 import { supabase } from "./supabase";
 import { Change, Data, Kind } from "./types";
@@ -122,6 +122,51 @@ export function continueAsGuest() {
   emit();
 }
 
+const skipKey = () => `salment:skip:${account.userId}`;
+
+/** What was added in this browser without an account, if a signed-in account is still empty. */
+export function guestRecords(): Data | null {
+  if (!account.userId || !cache || hasRecords(cache)) return null;
+  try {
+    if (localStorage.getItem(skipKey())) return null;
+    const own = ownRecords(loadLocal());
+    return hasRecords(own) ? own : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Copies them into the account. False if that failed, and they stay in the browser. */
+export async function copyGuestRecords(): Promise<boolean> {
+  const own = guestRecords();
+  if (!own) return false;
+  const mine = generation;
+  try {
+    await push(emptyData(), own);
+  } catch {
+    return false;
+  }
+  if (mine !== generation) return false;
+  writes++;
+  cache = own;
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // storage blocked: the account is no longer empty, so they are not offered again
+  }
+  emit();
+  return true;
+}
+
+export function skipGuestRecords() {
+  try {
+    localStorage.setItem(skipKey(), "1");
+  } catch {
+    // storage blocked: the offer simply shows again
+  }
+  emit();
+}
+
 export function getData(): Data {
   return cache ?? emptyData();
 }
@@ -199,6 +244,17 @@ function subscribe(listener: () => void) {
 
 /** Called when someone signs in or out. */
 export const onUserChange = (listener: () => void) => void userListeners.add(listener);
+
+let offer: Data | null = null;
+let offerKey = "";
+/** React needs the same object back until something really changes. */
+function offered() {
+  const next = guestRecords();
+  const key = next ? account.userId + JSON.stringify(next) : "";
+  if (key !== offerKey) [offer, offerKey] = [next, key];
+  return offer;
+}
+export const useGuestRecords = () => useSyncExternalStore<Data | null>(subscribe, offered, () => null);
 
 /** null while rendering on the server and until the records have loaded. */
 export const useData = () => useSyncExternalStore<Data | null>(subscribe, () => cache, () => null);

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { customerName, emptyData, isOpen, money, overdueDeals, pipeline } from "@/lib/data";
+import { customerName, dueTodayDeals, emptyData, isOpen, money, overdueDeals, pipeline, todayISO } from "@/lib/data";
 import { exampleData } from "@/lib/examples";
 import { resetChat } from "@/lib/agent-chat";
 import { setData, useData } from "@/lib/store";
@@ -10,6 +10,8 @@ export default function Dashboard() {
   const data = useData();
   if (!data) return <p className="muted">Loading…</p>;
   const overdue = overdueDeals(data);
+  const due = [...overdue, ...dueTodayDeals(data)];
+  const today = todayISO();
   const open = data.deals.filter(isOpen);
   const openTotal = open.reduce((s, d) => s + (d.value ?? 0), 0);
   const hasExamples = [...data.customers, ...data.contacts, ...data.deals].some((r) => r.id.startsWith("ex-"));
@@ -62,16 +64,16 @@ export default function Dashboard() {
           </table>
         </section>
         <section className="card">
-          <h2>Overdue follow-ups</h2>
-          {overdue.length === 0 ? (
+          <h2>Follow-ups due</h2>
+          {due.length === 0 ? (
             <p className="muted">Nothing is due.</p>
           ) : (
             <ul className="list">
-              {overdue.map((d) => (
+              {due.map((d) => (
                 <li key={d.id}>
                   <Link href="/deals">{d.name}</Link>
                   <span className="muted">
-                    <span className="overdue">{d.followUpDate}</span> {customerName(data, d.customerId)} {d.nextStep && `· ${d.nextStep}`}
+                    {d.followUpDate < today ? <span className="overdue">{d.followUpDate}</span> : <strong>Due today</strong>} {customerName(data, d.customerId)} {d.nextStep && `· ${d.nextStep}`}
                   </span>
                 </li>
               ))}
