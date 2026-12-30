@@ -1,4 +1,5 @@
 "use client";
+import { PenLine } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -55,6 +56,7 @@ function DraftMessage() {
             ))}
           </div>
           <button className="primary" disabled={busy} onClick={() => void write()}>
+            <PenLine aria-hidden />
             {busy ? "Writing…" : result ? "Write again" : "Write message"}
           </button>
         </div>

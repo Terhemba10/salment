@@ -1,4 +1,5 @@
 "use client";
+import { Check, SquarePen, X } from "lucide-react";
 import { Fragment, useEffect } from "react";
 import Link from "next/link";
 import DraftEditor from "@/components/DraftEditor";
@@ -38,12 +39,18 @@ function ProposalCard({ item }: { item: Extract<Item, { type: "proposal" }> }) {
       {status === "pending" ? (
         <div className="row">
           <button className={proposal.destructive ? "danger solid" : "primary"} onClick={() => answer(true)}>
+            <Check aria-hidden />
             Approve
           </button>
-          <button onClick={() => answer(false)}>Cancel</button>
+          <button onClick={() => answer(false)}>
+            <X aria-hidden />
+            Cancel
+          </button>
         </div>
       ) : (
-        <p className="status">{status === "saved" ? "✓ Approved and saved" : status === "cancelled" ? "Cancelled. Nothing changed." : "Records changed meanwhile. Nothing saved."}</p>
+        <p className="status">
+          {status === "saved" && <Check aria-hidden />}
+          {status === "saved" ? "Approved and saved" : status === "cancelled" ? "Cancelled. Nothing changed." : "Records changed meanwhile. Nothing saved."}</p>
       )}
     </div>
   );
@@ -64,6 +71,7 @@ export default function Agent() {
         <div className="row">
           {userId && <History key={userId} busy={busy} />}
           <button onClick={resetChat} disabled={!items.length}>
+            <SquarePen aria-hidden />
             New chat
           </button>
         </div>

@@ -1,4 +1,5 @@
 "use client";
+import { FileText } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { findByName, isValidDate, listOf, newId } from "@/lib/data";
@@ -138,6 +139,7 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
               Draft message
             </Link>
             <Link className="button" href={`/quote?deal=${encodeURIComponent(id)}`}>
+              <FileText aria-hidden />
               Make quote
             </Link>
           </div>

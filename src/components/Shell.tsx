@@ -1,4 +1,5 @@
 "use client";
+import { Building2, CalendarCheck, Handshake, LayoutDashboard, Menu, MessageSquare, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,12 +10,12 @@ import GuestImport from "./GuestImport";
 import ThemeSwitch from "./ThemeSwitch";
 
 const PAGES = [
-  ["/", "Dashboard"],
-  ["/today", "Today"],
-  ["/deals", "Deals"],
-  ["/customers", "Customers"],
-  ["/contacts", "Contacts"],
-  ["/agent", "Agent"],
+  ["/", "Dashboard", LayoutDashboard],
+  ["/today", "Today", CalendarCheck],
+  ["/deals", "Deals", Handshake],
+  ["/customers", "Customers", Building2],
+  ["/contacts", "Contacts", Users],
+  ["/agent", "Agent", MessageSquare],
 ] as const;
 
 export default function Shell({ children }: { children: React.ReactNode }) {
@@ -33,7 +34,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <div className="shell">
       <header className="topbar">
         <button className="menu" aria-expanded={open} aria-controls="nav" onClick={() => setOpen(!open)}>
-          ☰<span className="sr-only">Menu</span>
+          <Menu aria-hidden />
+          <span className="sr-only">Menu</span>
         </button>
         <span className="brand">
           <Image src="/logo.svg" alt="" width={32} height={32} />
@@ -45,8 +47,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <Image src="/logo.svg" alt="" width={32} height={32} />
           Salment
         </span>
-        {PAGES.map(([href, label]) => (
+        {PAGES.map(([href, label, Icon]) => (
           <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setOpen(false)}>
+            <Icon aria-hidden />
             {label}
           </Link>
         ))}

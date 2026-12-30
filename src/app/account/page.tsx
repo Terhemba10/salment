@@ -1,4 +1,5 @@
 "use client";
+import { LogOut } from "lucide-react";
 import { useAccount } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
@@ -15,7 +16,10 @@ export default function AccountPage() {
           Signed in as <strong>{email}</strong>
         </p>
         <p className="muted">Your customers, contacts, deals and chat history are saved in your account. Only you can see them.</p>
-        <button onClick={() => void supabase.auth.signOut({ scope: "local" })}>Sign out</button>
+        <button onClick={() => void supabase.auth.signOut({ scope: "local" })}>
+          <LogOut aria-hidden />
+          Sign out
+        </button>
       </section>
     </>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { Channel, Draft, mailtoUrl, recipient, whatsappUrl } from "@/lib/draft";
 import { useData } from "@/lib/store";
@@ -40,6 +41,7 @@ export default function DraftEditor({ dealId, channel, draft, onChange }: { deal
           Copy
         </button>
         <a className="button" href={whatsappUrl(to.phone, draft.text)} target="_blank" rel="noopener noreferrer">
+          <MessageCircle aria-hidden />
           Open in WhatsApp
         </a>
         <a className="button" href={mailtoUrl(to.email, draft.subject, draft.text)}>

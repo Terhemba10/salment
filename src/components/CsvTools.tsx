@@ -1,4 +1,5 @@
 "use client";
+import { Download, Upload } from "lucide-react";
 import { useState } from "react";
 import { COLUMNS, ImportPlan, planImport, toCsv } from "@/lib/csv";
 import { commit, getData } from "@/lib/store";
@@ -41,10 +42,14 @@ export default function CsvTools({ kind }: { kind: Kind }) {
       <div className="row">
         <strong>CSV</strong>
         <label className="button">
+          <Upload aria-hidden />
           Import
           <input type="file" accept=".csv,text/csv" onChange={choose} className="sr-only" />
         </label>
-        <button onClick={exportCsv}>Export</button>
+        <button onClick={exportCsv}>
+          <Download aria-hidden />
+          Export
+        </button>
         <span className="muted">Columns: {COLUMNS[kind].join(", ")}</span>
       </div>
       {file && (

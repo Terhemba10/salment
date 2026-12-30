@@ -1,28 +1,16 @@
 "use client";
+import { ArrowUp, Camera, FileText, Image as ImageIcon, Mic, Pause, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { send } from "@/lib/agent-chat";
 import { MAX_RECORD_SECONDS } from "@/lib/attachment-rules";
 import { Attachment, fromFile, fromRecording, transcribe } from "@/lib/attachments";
 import { MAX_MESSAGE_LENGTH } from "@/lib/types";
 
-const PATHS = {
-  plus: "M12 5v14M5 12h14",
-  mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3",
-  send: "M12 19V5M6 11l6-6 6 6",
-  pause: "M9 5v14M15 5v14",
-  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
-  camera: "M4 8h3l2-3h6l2 3h3v11H4ZM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
-  photo: "M4 5h16v14H4ZM4 16l5-5 4 4 3-3 4 4M15.5 9h.01",
-  file: "M6 3h8l4 4v14H6ZM14 3v4h4M9 12h6M9 16h6",
-  close: "M6 6l12 12M18 6 6 18",
-};
+const ICONS = { plus: Plus, mic: Mic, send: ArrowUp, pause: Pause, trash: Trash2, camera: Camera, photo: ImageIcon, file: FileText, close: X };
 
-function Icon({ name }: { name: keyof typeof PATHS }) {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={PATHS[name]} />
-    </svg>
-  );
+function Icon({ name }: { name: keyof typeof ICONS }) {
+  const Glyph = ICONS[name];
+  return <Glyph aria-hidden />;
 }
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;

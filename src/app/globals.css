@@ -61,7 +61,7 @@ a { color: var(--accent); }
 .shell { display: flex; min-height: 100dvh; }
 main { flex: 1; min-width: 0; padding: 28px 32px; display: flex; flex-direction: column; gap: var(--gap); max-width: 1200px; }
 .nav { overflow-y: auto; width: 210px; flex-shrink: 0; background: var(--card); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100dvh; }
-.nav a { color: var(--ink); text-decoration: none; padding: 9px 12px; border-radius: 8px; }
+.nav a { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; padding: 9px 12px; border-radius: var(--radius-sm); }
 .nav a:hover { background: var(--bg); }
 .nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: inset 3px 0 var(--highlight); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.2rem; padding: 0 12px 12px; }
@@ -87,6 +87,8 @@ main { flex: 1; min-width: 0; padding: 28px 32px; display: flex; flex-direction:
 .follow-actions { margin-top: 6px; }
 button, .button, input, select, textarea { font: inherit; color: inherit; }
 button, .button { font-weight: 600; }
+button, .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.lucide { width: 18px; height: 18px; flex: none; } /* one size; lucide draws every icon with the same 2px line */
 button, .button { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 7px 14px; cursor: pointer; }
 button:hover:not(:disabled), .button:hover { border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
@@ -133,7 +135,7 @@ dialog label.check { flex-direction: row; gap: 8px; align-items: center; font-si
 .proposal dl div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; }
 .proposal dt { color: var(--muted); }
 .proposal dd { margin: 0; }
-.status { margin: 0; font-weight: 600; }
+.status { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
 .composer { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; display: flex; flex-direction: column; gap: 6px; }
 .composer-problem { margin: 0; font-size: .9rem; }
 .bar { background: var(--card); border: 1px solid var(--field-line); border-radius: 26px; padding: 6px; }
@@ -153,7 +155,6 @@ button.icon.send, button.icon.send:hover:not(:disabled) { background: var(--acce
 .preview audio { display: block; height: 40px; max-width: 100%; }
 .doc { display: flex; align-items: center; gap: 8px; background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; overflow-wrap: anywhere; }
 button.remove { position: absolute; top: -6px; right: 0; width: 24px; height: 24px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-button.remove svg { width: 14px; height: 14px; }
 .rec { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px; font-variant-numeric: tabular-nums; }
 .draft { margin: 0; padding: 6px 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 140px; overflow-y: auto; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: blink 1.2s ease-in-out infinite; }

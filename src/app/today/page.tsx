@@ -1,4 +1,5 @@
 "use client";
+import { CalendarClock, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import RecordForm, { Editing } from "@/components/RecordForm";
 import { customerName, dueTodayDeals, isValidDate, overdueDeals, todayISO, upcomingDeals } from "@/lib/data";
@@ -21,11 +22,17 @@ function FollowUp({ data, deal, open }: { data: Data; deal: Deal; open: () => vo
       </span>
       <span>{deal.nextStep || <span className="muted">No next step</span>}</span>
       <div className="row follow-actions">
-        <button onClick={open}>Open deal</button>
+        <button onClick={open}>
+          <ExternalLink aria-hidden />
+          Open deal
+        </button>
         <button onClick={() => save(deal, "")}>Mark done</button>
         <form className="inline" onSubmit={move}>
           <input key={deal.followUpDate} type="date" name="date" aria-label={`New follow-up date for ${deal.name}`} defaultValue={deal.followUpDate} required />
-          <button>Move</button>
+          <button>
+            <CalendarClock aria-hidden />
+            Move
+          </button>
         </form>
       </div>
     </li>
