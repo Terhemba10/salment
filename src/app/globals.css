@@ -86,6 +86,9 @@ dialog label.check { flex-direction: row; gap: 8px; align-items: center; }
 .status { margin: 0; font-weight: 600; }
 .composer { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .composer textarea { resize: none; }
+.tools { grid-column: 1 / -1; }
+.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; background: var(--accent-soft); border-radius: 8px; padding: 4px 4px 4px 10px; overflow-wrap: anywhere; }
+.chip audio { height: 36px; max-width: 220px; }
 .count { font-size: .8rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

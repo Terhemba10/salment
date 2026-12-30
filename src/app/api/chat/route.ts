@@ -1,4 +1,5 @@
 import { ApiError, Content, GoogleGenAI, ThinkingLevel } from "@google/genai";
+import { MAX_ATTACHMENT_CHARS } from "@/lib/attachment-rules";
 import { MAX_BODY, parseChatRequest } from "@/lib/chat-request";
 import { DECLARATIONS, systemPrompt } from "@/lib/declarations";
 import { BACKUP_MODEL, failureMessage, PRIMARY_MODEL, withFallback } from "@/lib/model-fallback";
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
   const limited = checkLimit(visitor);
   if (limited) return reply(429, limited);
 
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY * 4) return reply(413, "This chat has grown too long. Start a new chat.");
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY * 4 + MAX_ATTACHMENT_CHARS) return reply(413, "This chat has grown too long. Start a new chat.");
   const parsed = parseChatRequest(await req.text());
   if ("error" in parsed) return reply(400, parsed.error);
 

@@ -11,6 +11,7 @@ A small sales CRM with an AI agent.
 - Searches customers, contacts and deals
 - Summarises the pipeline by stage
 - Lists overdue follow-ups
+- Reads an attached picture, PDF, text or CSV file, or a short voice note, and works from it
 - Proposes adding, updating or deleting a record. Nothing changes until you press **Approve**.
 
 Records are saved only in your own browser. There is no login and no database.

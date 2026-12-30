@@ -122,3 +122,14 @@ test("quota skips the retry; a bad key stops at once", async () => {
   assert.deepEqual((await fakeClock({ main: [429], spare: ["ok"] })).calls, ["main", "spare"]);
   assert.deepEqual((await fakeClock({ main: [403], spare: [] })).calls, ["main"]);
 });
+
+test("server accepts allowed attachments only, within the size limit", () => {
+  const req = (role: string, mimeType: string, data: string) =>
+    parseChatRequest(JSON.stringify({ contents: [{ role, parts: [{ inlineData: { mimeType, data } }] }, { role: "user", parts: [{ text: "hi" }] }], today: "2027-01-01", currency: "USD" }));
+  assert.ok("contents" in req("user", "image/jpeg", "a".repeat(500_000)));
+  assert.ok("contents" in req("user", "audio/wav", "UklGRg=="));
+  assert.ok("error" in req("user", "video/mp4", "aaaa"));
+  assert.ok("error" in req("user", "image/png", "not base64!"));
+  assert.ok("error" in req("model", "image/png", "aaaa"));
+  assert.ok("error" in req("user", "application/pdf", "a".repeat(3_600_001)));
+});

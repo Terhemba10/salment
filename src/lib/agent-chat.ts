@@ -2,6 +2,7 @@
 // Chat state lives outside React so it survives moving between pages.
 import type { Content, Part } from "@google/genai";
 import { useSyncExternalStore } from "react";
+import type { Attachment } from "./attachments";
 import { fingerprint, Proposal, runTool } from "./agent-tools";
 import { todayISO } from "./data";
 import { commit, getData } from "./store";
@@ -45,7 +46,9 @@ export const answer = (approve: boolean) => decide?.(approve);
 
 function trim() {
   // Drop whole old exchanges, so tool calls stay paired with their results.
-  while (contents.length > 40 || JSON.stringify(contents).length > 60_000) {
+  // File data is measured by the server separately, so leave it out of the text size.
+  const size = () => JSON.stringify(contents, (key, value) => (key === "inlineData" ? undefined : value)).length;
+  while (contents.length > 40 || size() > 60_000) {
     const next = contents.findIndex((c, i) => i > 0 && c.role === "user" && c.parts?.some((p) => p.text !== undefined));
     if (next < 0) return;
     contents = contents.slice(next);
@@ -93,13 +96,29 @@ function errorText(e: unknown) {
   return (e as Error).message;
 }
 
-export async function send(text: string) {
+const hasFile = (c: Content) => !!c.parts?.some((p) => p.inlineData);
+
+/** Returns false if the message was not answered, so the screen can keep the file for another try. */
+export async function send(text: string, file?: Attachment): Promise<boolean> {
   const message = text.trim();
-  if (!message || state.busy || message.length > MAX_MESSAGE_LENGTH) return;
+  if ((!message && !file) || state.busy || message.length > MAX_MESSAGE_LENGTH) return false;
   const mine = session;
-  add({ type: "user", text: message });
+  add({ type: "user", text: [message, file && `Attached: ${file.name}`].filter(Boolean).join("\n") });
   set({ busy: true });
-  const asked: Content = { role: "user", parts: [{ text: message }] };
+  const parts0: Part[] = [];
+  if (file) {
+    const voice = file.mimeType.startsWith("audio/");
+    parts0.push({ text: voice ? "Voice note from the visitor:" : `Attached file: ${file.name}` });
+    parts0.push({ inlineData: { mimeType: file.mimeType, data: file.data } });
+  }
+  if (message) parts0.push({ text: message });
+  const asked: Content = { role: "user", parts: parts0 };
+  const before = contents;
+  // Only one file travels with the chat: a new one replaces the last, to stay within the upload limit.
+  if (file)
+    contents = contents.map((c) =>
+      hasFile(c) ? { ...c, parts: c.parts!.map((p) => (p.inlineData ? { text: "(This earlier file is no longer attached.)" } : p)) } : c,
+    );
   contents.push(asked);
 
   let waited = 0;
@@ -109,7 +128,7 @@ export async function send(text: string) {
       trim();
       const began = Date.now();
       const res = await fetch("/api/chat", {
-        signal: AbortSignal.timeout(Math.max(1, WAIT_MS - waited)),
+        signal: AbortSignal.timeout(Math.max(1, WAIT_MS + (contents.some(hasFile) ? 15_000 : 0) - waited)),
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ contents, today: todayISO(), currency: getData().currency, useBackup }),
@@ -119,7 +138,7 @@ export async function send(text: string) {
         return {};
       })) as { content?: Content; backup?: boolean; error?: string };
       waited += Date.now() - began;
-      if (mine !== session) return;
+      if (mine !== session) return true;
       if (!res.ok || !body.content) throw new Error(body.error || "Something went wrong. Please try again.");
 
       if (body.backup && !useBackup) {
@@ -135,22 +154,24 @@ export async function send(text: string) {
       const calls = parts.flatMap((p) => (p.functionCall ? [p.functionCall] : []));
       if (!calls.length) {
         if (!said) add({ type: "notice", text: "The agent had nothing to say. Try rephrasing." });
-        return;
+        return true;
       }
       const results: Part[] = [];
       for (const call of calls) {
         const response = await handleCall(call.name ?? "", call.args ?? {}, mine);
-        if (mine !== session) return;
+        if (mine !== session) return true;
         results.push({ functionResponse: { id: call.id, name: call.name, response } });
       }
       contents.push({ role: "user", parts: results });
     }
     throw new Error("That took too many steps. Please ask in smaller parts.");
   } catch (e) {
-    if (mine !== session) return;
+    if (mine !== session) return true;
     // Forget the unfinished exchange so the next message starts from a valid history.
-    contents = contents.slice(0, Math.max(0, contents.indexOf(asked)));
+    const at = contents.indexOf(asked);
+    contents = file ? before : contents.slice(0, Math.max(0, at));
     add({ type: "notice", text: errorText(e) });
+    return false;
   } finally {
     if (mine === session) set({ busy: false, waiting: false });
   }
