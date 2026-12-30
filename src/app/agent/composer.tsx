@@ -263,7 +263,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
                   <Icon name="plus" />
                 </button>
                 {menu && (
-                  <div className="menu">
+                  <div className="attach-menu">
                     <button type="button" className="camera-item" onClick={() => choose(camera)}>
                       <Icon name="camera" /> Camera
                     </button>

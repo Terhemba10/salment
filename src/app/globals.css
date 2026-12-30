@@ -94,10 +94,10 @@ button.icon { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border: 0; 
 button.icon:hover:not(:disabled), button.icon[aria-expanded="true"] { background: var(--bg); }
 button.icon.send, button.icon.send:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .attach { position: relative; }
-.menu { position: absolute; bottom: calc(100% + 12px); left: 0; z-index: 1; min-width: 180px; padding: 6px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgb(15 23 42 / .15); }
-.menu button { display: flex; align-items: center; gap: 12px; border: 0; padding: 10px 12px; text-align: left; }
-.menu button:hover { background: var(--bg); }
-@media (hover: hover) and (pointer: fine) { .menu .camera-item { display: none; } } /* a computer has no "take a photo" picker */
+.attach-menu { position: absolute; bottom: calc(100% + 12px); left: 0; z-index: 1; min-width: 180px; padding: 6px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgb(15 23 42 / .15); }
+.attach-menu button { display: flex; align-items: center; gap: 12px; border: 0; padding: 10px 12px; text-align: left; }
+.attach-menu button:hover { background: var(--bg); }
+@media (hover: hover) and (pointer: fine) { .attach-menu .camera-item { display: none; } } /* a computer has no "take a photo" picker */
 .preview { position: relative; align-self: flex-start; display: inline-block; max-width: 100%; margin: 4px 4px 8px; padding-right: 14px; }
 .preview img { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
 .preview audio { display: block; height: 40px; max-width: 100%; }
