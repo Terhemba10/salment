@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { runTool, type Proposal } from "../src/lib/agent-tools";
 import { parseChatRequest } from "../src/lib/chat-request";
 import { planImport, toCsv } from "../src/lib/csv";
-import { addDays, applyChanges, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
+import { addDays, applyChanges, initials, shortDate, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
 import { exampleData } from "../src/lib/examples";
 import { MAX_NOTES, MAX_RECORD_BYTES, notesOf, withNote } from "../src/lib/notes";
 import { draftRequest, mailtoUrl, parseDraftRequest, splitDraft, whatsappUrl } from "../src/lib/draft";
@@ -226,4 +226,12 @@ test("dark only when chosen; the device setting is ignored", () => {
   };
   assert.deepEqual([theme(null), theme("light"), theme("dark")], ["light", "light", "dark"]);
   assert.ok(!/prefers-color-scheme|matchMedia/.test(THEME_SCRIPT));
+});
+
+test("dates show short, with the year only when it differs; initials skip the sample word", () => {
+  assert.equal(shortDate("2026-12-27", "2026-12-30"), "27 Dec");
+  assert.equal(shortDate("2027-01-05", "2026-12-30"), "5 Jan 2027");
+  assert.equal(shortDate("", "2026-12-30"), "");
+  assert.equal(initials("Example Alex Rivera"), "AR");
+  assert.equal(initials("acme"), "A");
 });

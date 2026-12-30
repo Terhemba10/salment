@@ -2,7 +2,7 @@
 import { CalendarClock, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import RecordForm, { Editing } from "@/components/RecordForm";
-import { customerName, dueTodayDeals, isValidDate, overdueDeals, todayISO, upcomingDeals } from "@/lib/data";
+import { customerName, dueTodayDeals, isValidDate, overdueDeals, shortDate, todayISO, upcomingDeals } from "@/lib/data";
 import { commit, useData } from "@/lib/store";
 import { Data, Deal } from "@/lib/types";
 
@@ -18,7 +18,7 @@ function FollowUp({ data, deal, open }: { data: Data; deal: Deal; open: () => vo
     <li>
       <strong>{deal.name}</strong>
       <span className="muted">
-        {deal.followUpDate} · {customerName(data, deal.customerId) || "No customer"}
+        <span className="date">{shortDate(deal.followUpDate)}</span> · {customerName(data, deal.customerId) || "No customer"}
       </span>
       <span>{deal.nextStep || <span className="muted">No next step</span>}</span>
       <div className="row follow-actions">

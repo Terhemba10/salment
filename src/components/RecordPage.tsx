@@ -5,7 +5,10 @@ import { Data, Kind } from "@/lib/types";
 import CsvTools from "./CsvTools";
 import RecordForm, { Editing } from "./RecordForm";
 
-export type Column = { label: string; value: (id: string) => React.ReactNode };
+import { Avatar } from "./Badges";
+
+/** value is the text that is searched; render, when given, is what is shown instead. */
+export type Column = { label: string; value: (id: string) => string; render?: (id: string) => React.ReactNode; money?: boolean };
 
 /** A searchable list of one kind of record. */
 export default function RecordPage({
@@ -54,7 +57,9 @@ export default function RecordPage({
             <thead>
               <tr>
                 {cols.map((c) => (
-                  <th key={c.label}>{c.label}</th>
+                  <th key={c.label} className={c.money ? "num" : undefined}>
+                    {c.label}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -62,13 +67,16 @@ export default function RecordPage({
               {rows.map((r) => (
                 <tr key={r.id}>
                   {cols.map((c, i) => (
-                    <td key={c.label} data-label={c.label}>
+                    <td key={c.label} data-label={c.label} className={[c.money && "num", i > 0 && !c.value(r.id) && "blank"].filter(Boolean).join(" ") || undefined}>
                       {i === 0 ? (
-                        <button className="link" onClick={() => edit(r.id)}>
+                        <button className="link name" onClick={() => edit(r.id)}>
+                          {kind !== "deal" && <Avatar name={r.name} />}
                           {r.name}
                         </button>
+                      ) : c.value(r.id) ? (
+                        (c.render?.(r.id) ?? c.value(r.id))
                       ) : (
-                        c.value(r.id) || <span className="muted">—</span>
+                        <span className="muted">—</span>
                       )}
                     </td>
                   ))}

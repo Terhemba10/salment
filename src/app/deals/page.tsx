@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
+import { Named, StageBadge } from "@/components/Badges";
 import RecordPage from "@/components/RecordPage";
-import { contactNames, customerName, money, pipeline, todayISO, isOpen } from "@/lib/data";
+import { contactNames, customerName, money, pipeline, todayISO, isOpen, shortDate } from "@/lib/data";
 import { commit } from "@/lib/store";
 import { Data, Deal, Stage, STAGES } from "@/lib/types";
 
@@ -12,7 +13,9 @@ function Board({ data, ids, edit }: { data: Data; ids: Set<string>; edit: (id: s
     <div className="board">
       {pipeline(data).map(({ stage, count, total }) => (
         <section key={stage} className="column">
-          <h2>{stage}</h2>
+          <h2>
+            <StageBadge stage={stage} />
+          </h2>
           <p className="muted">
             {count} · {money(total, data.currency)}
           </p>
@@ -25,7 +28,7 @@ function Board({ data, ids, edit }: { data: Data; ids: Set<string>; edit: (id: s
                 </button>
                 <span>{money(d.value, data.currency)}</span>
                 {d.customerId && <span className="muted">{customerName(data, d.customerId)}</span>}
-                {d.followUpDate && <span className={isOpen(d) && d.followUpDate < today ? "overdue" : "muted"}>Follow up {isOpen(d) && d.followUpDate === today ? "today" : d.followUpDate}</span>}
+                {d.followUpDate && <span className={isOpen(d) && d.followUpDate < today ? "overdue" : "muted"}>Follow up {isOpen(d) && d.followUpDate === today ? "today" : shortDate(d.followUpDate)}</span>}
                 <select aria-label={`Stage of ${d.name}`} value={d.stage} onChange={(e) => move(d, e.target.value as Stage)}>
                   {STAGES.map((s) => (
                     <option key={s}>{s}</option>
@@ -59,11 +62,17 @@ export default function Deals() {
         const of = (id: string) => data.deals.find((d) => d.id === id)!;
         return [
           { label: "Deal", value: (id) => of(id).name },
-          { label: "Stage", value: (id) => of(id).stage },
-          { label: "Value", value: (id) => money(of(id).value, data.currency) },
-          { label: "Follow-up date", value: (id) => of(id).followUpDate },
+          { label: "Stage", value: (id) => of(id).stage, render: (id) => <StageBadge stage={of(id).stage} /> },
+          { label: "Value", value: (id) => money(of(id).value, data.currency), money: true },
+          {
+            label: "Follow-up date",
+            value: (id) => (of(id).followUpDate ? `${of(id).followUpDate} ${shortDate(of(id).followUpDate)}` : ""),
+            render: (id) => (
+              <span className={isOpen(of(id)) && of(id).followUpDate < todayISO() ? "date overdue" : "date"}>{shortDate(of(id).followUpDate)}</span>
+            ),
+          },
           { label: "Next step", value: (id) => of(id).nextStep },
-          { label: "Customer", value: (id) => customerName(data, of(id).customerId) },
+          { label: "Customer", value: (id) => customerName(data, of(id).customerId), render: (id) => <Named name={customerName(data, of(id).customerId)} /> },
           { label: "Contacts", value: (id) => contactNames(data, of(id).contactIds).join(", ") },
         ];
       }}

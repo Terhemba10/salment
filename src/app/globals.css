@@ -103,10 +103,32 @@ input[type="search"] { flex: 1; max-width: 340px; }
 .tabs { display: flex; gap: 6px; }
 .table-wrap { overflow-x: auto; padding: 4px 16px; }
 table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th, td { text-align: left; padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th:first-child, td:first-child { padding-left: 4px; }
+th:last-child, td:last-child { padding-right: 4px; }
 th { font-size: var(--text-label); color: var(--muted); font-weight: 600; }
 tbody tr:last-child td { border-bottom: 0; }
 .num { text-align: right; }
+th.num, td.num { text-align: right; white-space: nowrap; }
+.table-wrap tbody tr:hover { background: var(--subtle); }
+.date { white-space: nowrap; }
+button.link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+button.link.name { justify-content: flex-start; gap: 10px; }
+.named { display: inline-flex; align-items: center; gap: 8px; }
+.avatar { flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); font-size: .72rem; font-weight: 700; text-decoration: none; }
+.badge { display: inline-block; white-space: nowrap; padding: 2px 9px; border-radius: 999px; font-size: var(--text-label); font-weight: 600; background: var(--tone-bg); color: var(--tone); }
+.badge[data-stage="0"] { --tone: #3d4a61; --tone-bg: #e9ecf2; }
+.badge[data-stage="1"] { --tone: #0b5f66; --tone-bg: #ddf1f2; }
+.badge[data-stage="2"] { --tone: #1b47b5; --tone-bg: #e5ecfb; }
+.badge[data-stage="3"] { --tone: #7a4b00; --tone-bg: #fcefd4; }
+.badge[data-stage="4"] { --tone: #166534; --tone-bg: #e0f3e6; }
+.badge[data-stage="5"] { --tone: #9b1c1c; --tone-bg: #fbe5e5; }
+:root[data-theme="dark"] .badge[data-stage="0"] { --tone: #c3cbda; --tone-bg: #262e3f; }
+:root[data-theme="dark"] .badge[data-stage="1"] { --tone: #7ed6dc; --tone-bg: #12343a; }
+:root[data-theme="dark"] .badge[data-stage="2"] { --tone: #a6c1ff; --tone-bg: #1c2b52; }
+:root[data-theme="dark"] .badge[data-stage="3"] { --tone: #f2c26b; --tone-bg: #3a2c12; }
+:root[data-theme="dark"] .badge[data-stage="4"] { --tone: #86d9a2; --tone-bg: #15351f; }
+:root[data-theme="dark"] .badge[data-stage="5"] { --tone: #ffaaa3; --tone-bg: #411f20; }
 .csv ul { margin: 6px 0; }
 .board { display: flex; gap: 12px; overflow-x: auto; align-items: flex-start; padding-bottom: 8px; }
 .column { flex: 0 0 230px; border-top: 3px solid var(--line); padding: 10px 0 0; display: flex; flex-direction: column; gap: 8px; }
@@ -175,10 +197,17 @@ button.remove { position: absolute; top: -6px; right: 0; width: 24px; height: 24
   .head { position: relative; }
   .head .history { position: static; } /* so the history list opens inside the screen */
   input, select, textarea { font-size: 16px; } /* stops iOS zooming in */
+  /* Each row becomes its own card, so the list itself is not one. */
+  .table-wrap:has(td[data-label]) { background: none; border: 0; padding: 0; overflow: visible; }
   .table-wrap:has(td[data-label]) thead { display: none; }
-  .table-wrap tr:has(td[data-label]) { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .table-wrap td[data-label] { display: grid; grid-template-columns: 110px 1fr; gap: 8px; border: 0; padding: 2px 0; }
-  .table-wrap td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .85rem; }
+  .table-wrap:has(td[data-label]) :is(table, tbody) { display: block; }
+  .table-wrap tr:has(td[data-label]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .table-wrap td[data-label] { display: block; border: 0; padding: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  .table-wrap td[data-label]:first-child { grid-column: 1 / -1; }
+  .table-wrap td[data-label].blank { display: none; }
+  .table-wrap td[data-label]:not(:first-child)::before { content: attr(data-label); display: block; color: var(--muted); font-size: .75rem; font-weight: 600; }
+  .board { flex-direction: column; align-items: stretch; overflow: visible; }
+  .column { flex: none; }
 }
 
 .auth { display: flex; flex-direction: column; gap: 12px; max-width: 380px; }

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { customerName, dueTodayDeals, emptyData, isOpen, money, overdueDeals, pipeline, todayISO } from "@/lib/data";
+import { customerName, dueTodayDeals, emptyData, isOpen, money, overdueDeals, pipeline, shortDate, todayISO } from "@/lib/data";
 import { exampleData } from "@/lib/examples";
 import { resetChat } from "@/lib/agent-chat";
 import { setData, useData } from "@/lib/store";
@@ -73,7 +73,7 @@ export default function Dashboard() {
                 <li key={d.id}>
                   <Link href="/deals">{d.name}</Link>
                   <span className="muted">
-                    {d.followUpDate < today ? <span className="overdue">{d.followUpDate}</span> : <strong>Due today</strong>} {customerName(data, d.customerId)} {d.nextStep && `· ${d.nextStep}`}
+                    {d.followUpDate < today ? <span className="overdue date">{shortDate(d.followUpDate)}</span> : <strong>Due today</strong>} {customerName(data, d.customerId)} {d.nextStep && `· ${d.nextStep}`}
                   </span>
                 </li>
               ))}

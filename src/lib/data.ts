@@ -64,6 +64,23 @@ const dueBy = (data: Data, today: string) =>
 export const overdueDeals = (data: Data, today = todayISO()) => dueBy(data, today).filter((d) => d.followUpDate < today);
 export const dueTodayDeals = (data: Data, today = todayISO()) => dueBy(data, today).filter((d) => d.followUpDate === today);
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A stored date as "27 Dec", with the year when it is not this year. For showing only. */
+export function shortDate(iso: string, today = todayISO()): string {
+  if (!isValidDate(iso)) return iso;
+  const [year, month, day] = iso.split("-").map(Number);
+  return `${day} ${MONTHS[month - 1]}${iso.slice(0, 4) === today.slice(0, 4) ? "" : ` ${year}`}`;
+}
+
+/** The first letters of the first and last words, leaving out the "Example" in sample names. */
+export function initials(name: string): string {
+  const words = name.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  const own = words.length > 1 && words[0] === "Example" ? words.slice(1) : words;
+  const first = (w = "") => [...w.replace(/^[^\p{L}\p{N}]+/u, "")][0] ?? "";
+  return (first(own[0]) + (own.length > 1 ? first(own.at(-1)) : "")).toUpperCase();
+}
+
 /** YYYY-MM-DD a number of days after another. */
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
