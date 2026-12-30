@@ -60,7 +60,7 @@ export default function RecordPage({
       ) : board ? (
         board(data, new Set(rows.map((r) => r.id)), edit)
       ) : (
-        <div className="card table-wrap">
+        <div className="card table-wrap" data-kind={kind}>
           <table>
             <thead>
               <tr>

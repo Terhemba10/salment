@@ -301,9 +301,17 @@ button.theme { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; border-rad
 .chart li[data-stage="Lost"] .track span { background: #8a93a6; }
 :root[data-theme="dark"] .chart li[data-stage="Won"] .track span { background: #4cc27a; }
 :root[data-theme="dark"] .chart li[data-stage="Lost"] .track span { background: #6f7a90; }
-/* Only where there is room: on narrower screens this would push the table sideways. */
-@media (min-width: 1200px) {
-  .people { display: inline-block; min-width: 11rem; }
+/* Deals on wide screens: names take two lines at most, each contact one. Narrower screens have no room for this without sideways scrolling. */
+@media (min-width: 1240px) {
+  main:has([data-kind="deal"] table) { padding-left: 20px; padding-right: 20px; }
+  .table-wrap[data-kind="deal"] { padding-left: 8px; padding-right: 8px; }
+  [data-kind="deal"] table { font-size: .875rem; }
+  [data-kind="deal"] th, [data-kind="deal"] td { padding-left: 8px; padding-right: 8px; }
+  [data-kind="deal"] :is(th, td):first-child { padding-left: 4px; }
+  [data-kind="deal"] td:first-child .name { min-width: 9.5rem; text-align: left; }
+  [data-kind="deal"] .named { min-width: 10rem; gap: 6px; }
+  [data-kind="deal"] .named .avatar { width: 26px; height: 26px; }
+  .people { display: inline-block; min-width: 10rem; }
   .people > span { white-space: nowrap; }
 }
 /* A long total shrinks with its box instead of breaking in the middle. */
