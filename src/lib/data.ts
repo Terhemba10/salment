@@ -73,6 +73,24 @@ export function shortDate(iso: string, today = todayISO()): string {
   return `${day} ${MONTHS[month - 1]}${iso.slice(0, 4) === today.slice(0, 4) ? "" : ` ${year}`}`;
 }
 
+export const greeting = (hour: number) => (hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening");
+
+/** The short line under each number on the dashboard, counted from the records. */
+export function summaryLines(data: Data, today = todayISO()) {
+  const open = data.deals.filter(isOpen);
+  const unpriced = open.filter((d) => d.value === null).length;
+  const undated = open.filter((d) => !d.followUpDate).length;
+  const due = dueTodayDeals(data, today).length;
+  const active = data.customers.filter((c) => c.status === "Active").length;
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  return {
+    pipeline: unpriced ? `${count(unpriced, "open deal")} without a value` : open.length ? "Every open deal has a value" : "No open deals yet",
+    open: undated ? `${undated} with no follow-up date` : open.length ? "All have a follow-up date" : "Add a deal to start",
+    overdue: due ? `${due} ${due === 1 ? "needs" : "need"} a call today` : "Nothing more is due today",
+    customers: data.customers.length ? `${active} active` : "Add your first customer",
+  };
+}
+
 /** The first letters of the first and last words, leaving out the "Example" in sample names. */
 export function initials(name: string): string {
   const words = name.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));

@@ -122,6 +122,17 @@ export function continueAsGuest() {
   emit();
 }
 
+/** Back to the sign-in screen, from using Salment without an account. */
+export function leaveGuest() {
+  try {
+    localStorage.removeItem(GUEST);
+  } catch {
+    // storage blocked: the change below still shows the sign-in screen
+  }
+  account = { ...account, guest: false };
+  emit();
+}
+
 const skipKey = () => `salment:skip:${account.userId}`;
 
 /** What was added in this browser without an account, if a signed-in account is still empty. */

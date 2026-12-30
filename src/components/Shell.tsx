@@ -29,7 +29,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </div>
     );
   // The sign-in screen stands alone, without the menu.
-  if (recovering || (!userId && (!guest || path === "/account"))) return <AuthScreen />;
+  // A guest sees their Account page, unless a broken email link brought them there with something to say.
+  if (recovering || (!userId && (!guest || (path === "/account" && location.hash.includes("error_description"))))) return <AuthScreen />;
   return (
     <div className="shell">
       <header className="topbar">

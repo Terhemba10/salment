@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { runTool, type Proposal } from "../src/lib/agent-tools";
 import { parseChatRequest } from "../src/lib/chat-request";
 import { planImport, toCsv } from "../src/lib/csv";
-import { addDays, applyChanges, initials, shortDate, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
+import { addDays, applyChanges, greeting, initials, shortDate, summaryLines, dueTodayDeals, upcomingDeals, emptyData, ownRecords, overdueDeals, parseData } from "../src/lib/data";
 import { exampleData } from "../src/lib/examples";
 import { MAX_NOTES, MAX_RECORD_BYTES, notesOf, withNote } from "../src/lib/notes";
 import { draftRequest, mailtoUrl, parseDraftRequest, splitDraft, whatsappUrl } from "../src/lib/draft";
@@ -234,4 +234,12 @@ test("dates show short, with the year only when it differs; initials skip the sa
   assert.equal(shortDate("", "2026-12-30"), "");
   assert.equal(initials("Example Alex Rivera"), "AR");
   assert.equal(initials("acme"), "A");
+});
+
+test("dashboard greeting and summary lines come from the records", () => {
+  assert.deepEqual([greeting(8), greeting(13), greeting(21), greeting(2)], ["Good morning", "Good afternoon", "Good evening", "Good evening"]);
+  const lines = summaryLines(exampleData());
+  assert.equal(lines.overdue, "1 needs a call today");
+  assert.equal(lines.customers, "2 active");
+  assert.equal(summaryLines(emptyData()).pipeline, "No open deals yet");
 });

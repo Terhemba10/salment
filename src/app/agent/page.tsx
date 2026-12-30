@@ -1,10 +1,9 @@
 "use client";
 import { Check, SquarePen, X } from "lucide-react";
 import { Fragment, useEffect } from "react";
-import Link from "next/link";
 import DraftEditor from "@/components/DraftEditor";
 import { answer, editDraft, Item, resetChat, send, useChat } from "@/lib/agent-chat";
-import { useAccount } from "@/lib/store";
+import { leaveGuest, useAccount } from "@/lib/store";
 import { dayLabel, timeLabel } from "@/lib/when";
 import Composer from "./composer";
 import History from "./history";
@@ -79,7 +78,10 @@ export default function Agent() {
       <p className="muted ai-note">AI answers come from Google Gemini, which may use your messages and files to improve its products. Nothing changes until you press Approve.</p>
       {known && !userId && (
         <p className="muted">
-          <Link href="/account">Sign in</Link> to keep your records and chat history.
+          <button type="button" className="link" onClick={leaveGuest}>
+            Sign in
+          </button>{" "}
+          to keep your records and chat history.
         </p>
       )}
       <div className="chat" aria-live="polite">
