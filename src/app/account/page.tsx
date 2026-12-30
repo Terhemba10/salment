@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState } from "react";
 import { useAccount } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
@@ -48,6 +49,7 @@ export default function AccountPage() {
       <div className="head">
         <h1>{creating ? "Create your account" : "Sign in"}</h1>
       </div>
+      <Image className="auth-logo" src="/logo.svg" alt="" width={72} height={72} />
       <form className="card auth" onSubmit={submit}>
         <label>
           Email

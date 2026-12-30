@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -23,10 +24,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <button className="menu" aria-expanded={open} aria-controls="nav" onClick={() => setOpen(!open)}>
           ☰<span className="sr-only">Menu</span>
         </button>
-        <span className="brand">Salment</span>
+        <span className="brand">
+          <Image src="/logo.svg" alt="" width={32} height={32} />
+          Salment
+        </span>
       </header>
       <nav id="nav" className={open ? "nav open" : "nav"}>
-        <span className="brand">Salment</span>
+        <span className="brand">
+          <Image src="/logo.svg" alt="" width={32} height={32} />
+          Salment
+        </span>
         {PAGES.map(([href, label]) => (
           <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setOpen(false)}>
             {label}
