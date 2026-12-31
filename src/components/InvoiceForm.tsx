@@ -1,8 +1,8 @@
 "use client";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { customerName, findByName, isValidDate, money, todayISO } from "@/lib/data";
-import { invoiceChanges, invoiceTotal, MAX_ITEMS } from "@/lib/invoices";
+import { customerName, isValidDate, money, todayISO } from "@/lib/data";
+import { invoiceChanges, numberProblem, invoiceTotal, MAX_ITEMS } from "@/lib/invoices";
 import { commit, getData } from "@/lib/store";
 import { setRepeat } from "@/lib/repeat";
 import { Data, Every, Invoice, INVOICE_STATUSES } from "@/lib/types";
@@ -36,7 +36,8 @@ export default function InvoiceForm({ data, start, onClose }: { data: Data; star
     const dueDate = get("dueDate");
     const paidDate = get("paidDate") || todayISO();
     if (!name) return "Enter an invoice number.";
-    if (findByName(now.invoices, name).some((i) => i.id !== start.id)) return "That invoice number is already used.";
+    const taken = numberProblem(now, name, start.id);
+    if (taken) return taken;
     if (!customerId && !old?.billTo) return "Choose a customer. Add one on the Customers page first if needed.";
     if (!isValidDate(issueDate) || !isValidDate(dueDate)) return "Enter the issue date and the due date.";
     if (dueDate < issueDate) return "The due date is before the issue date.";

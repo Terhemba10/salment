@@ -5,7 +5,7 @@ import { AnyKind, Change, Contact, CURRENCIES, Customer, Data, Deal, EXTRA_KINDS
 
 export const newId = () => crypto.randomUUID();
 export const norm = (s: string) => s.trim().toLowerCase();
-export const emptyData = (currency: Data["currency"] = "USD"): Data => ({ customers: [], contacts: [], deals: [], tasks: [], products: [], invoices: [], expenses: [], currency });
+export const emptyData = (currency: Data["currency"] = "USD"): Data => ({ customers: [], contacts: [], deals: [], tasks: [], products: [], invoices: [], expenses: [], retired: [], currency });
 
 export function listOf(data: Data, kind: AnyKind): { id: string; name: string }[] {
   return data[`${kind}s`];
@@ -49,6 +49,32 @@ export function applyChanges(data: Data, changes: Change[]): Data {
     }
   }
   return next;
+}
+
+/** Remembers the number of every invoice that a change takes away, along with those already remembered. */
+export function retireNumbers(before: Data, after: Data): Data {
+  const kept = new Set(after.invoices.map((i) => i.id));
+  const numbers = new Map<string, string>();
+  for (const n of [...before.retired, ...after.retired, ...before.invoices.filter((i) => !kept.has(i.id)).map((i) => i.name)]) numbers.set(norm(n), n);
+  return { ...after, retired: [...numbers.values()] };
+}
+
+/** What is linked to a customer, and what deleting the customer does to it. */
+export function customerLinks(data: Data, id: string): { label: string; count: number; effect: string }[] {
+  return [
+    { label: "deal", count: data.deals.filter((d) => d.customerId === id).length, effect: "kept, but no longer linked to a customer" },
+    { label: "contact", count: data.contacts.filter((c) => c.customerIds.includes(id)).length, effect: "kept, but no longer linked to this customer" },
+    { label: "task", count: data.tasks.filter((t) => t.customerId === id).length, effect: "kept, but no longer linked to a customer" },
+    { label: "invoice", count: data.invoices.filter((i) => i.customerId === id).length, effect: "kept, with the customer’s name still on them" },
+  ];
+}
+
+export function customerDeleteWarning(data: Data, id: string): string {
+  const customer = data.customers.find((c) => c.id === id);
+  const lines = customerLinks(data, id).map((l) => `• ${l.count} ${l.label}${l.count === 1 ? "" : "s"}${l.count ? `: ${l.effect}` : ""}`);
+  const notes = customer?.notes?.length ?? 0;
+  if (notes) lines.push(`• ${notes} note${notes === 1 ? "" : "s"}: deleted with the customer`);
+  return `Delete "${customer?.name}"? This cannot be undone.\n\nLinked to this customer:\n${lines.join("\n")}`;
 }
 
 export const isOpen = (d: Deal) => d.stage !== "Won" && d.stage !== "Lost";
@@ -154,7 +180,7 @@ export function ownRecords(data: Data): Data {
   const { tasks, products, invoices, expenses } = data; // there are no example ones
   const usedCustomers = new Set([...deals.map((d) => d.customerId), ...contacts.flatMap((c) => c.customerIds), ...tasks.map((t) => t.customerId), ...invoices.map((i) => i.customerId)]);
   const customers = data.customers.filter((c) => own(c) || usedCustomers.has(c.id));
-  return { customers, contacts, deals, tasks, products, invoices, expenses, currency: data.currency };
+  return { customers, contacts, deals, tasks, products, invoices, expenses, retired: data.retired, currency: data.currency };
 }
 
 export const pipeline = (data: Data) =>

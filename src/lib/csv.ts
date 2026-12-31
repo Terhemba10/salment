@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import { contactNames, customerName, findByName, isValidDate, newId, norm } from "./data";
+import { phoneError } from "./phone";
 import { Change, Data, Deal, Kind, STAGES, STATUSES } from "./types";
 
 export const COLUMNS: Record<Kind, string[]> = {
@@ -87,6 +88,8 @@ export function planImport(data: Data, kind: Kind, text: string): ImportPlan {
       if (!status) return;
       plan.changes.push({ op: "save", kind, record: { id: newId(), name, status, industry: get("industry") } });
     } else if (kind === "contact") {
+      const wrong = phoneError(get("phone"));
+      if (wrong) return void plan.skipped.push(`Row ${row}: phone "${get("phone")}" was not accepted. ${wrong}`);
       plan.changes.push({
         op: "save",
         kind,

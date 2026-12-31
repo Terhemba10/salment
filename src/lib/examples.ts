@@ -14,6 +14,7 @@ export function exampleData(): Data {
     products: [],
     invoices: [],
     expenses: [],
+    retired: [],
     customers: [
       { id: "ex-c1", name: "Example Bakery Co.", status: "Active", industry: "Food and drink" },
       { id: "ex-c2", name: "Example Dental Studio", status: "Lead", industry: "Healthcare" },

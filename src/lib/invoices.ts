@@ -1,5 +1,5 @@
 // Invoices. Pure logic: totals, what is owed, numbers, and the stock an invoice takes.
-import { addDays, daysBetween, newId, todayISO } from "./data";
+import { addDays, daysBetween, newId, norm, todayISO } from "./data";
 import { Line, usedLines, lineTotal } from "./quote";
 import { Change, Data, Invoice, InvoiceItem } from "./types";
 
@@ -23,10 +23,17 @@ export const invoicesIn = (data: Data, filter: InvoiceFilter, today = todayISO()
 
 export const totalOwed = (data: Data) => cents(data.invoices.filter((i) => i.status === "Unpaid").reduce((s, i) => s + invoiceTotal(i), 0));
 
-/** One more than the highest number in use. */
+/** One more than the highest number ever used. */
 export function nextNumber(data: Data): string {
-  const highest = Math.max(0, ...data.invoices.map((i) => Number(/(\d+)\s*$/.exec(i.name)?.[1] ?? 0)));
+  const highest = Math.max(0, ...[...data.invoices.map((i) => i.name), ...data.retired].map((name) => Number(/(\d+)\s*$/.exec(name)?.[1] ?? 0)));
   return `INV-${String(highest + 1).padStart(4, "0")}`;
+}
+
+/** Why a number cannot be given to the invoice with this id, or "". */
+export function numberProblem(data: Data, name: string, id: string): string {
+  const same = (other: string) => norm(other) === norm(name);
+  if (data.invoices.some((i) => i.id !== id && same(i.name))) return "That invoice number is already used.";
+  return data.retired.some(same) ? "That number belonged to a deleted invoice, so it cannot be used again." : "";
 }
 
 /** How much of each product an invoice holds. A cancelled one holds nothing. */

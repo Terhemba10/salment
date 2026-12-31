@@ -2,8 +2,9 @@
 import { FileText, PenLine, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { findByName, isValidDate, listOf, newId, withWonDate } from "@/lib/data";
+import { customerDeleteWarning, findByName, isValidDate, listOf, newId, withWonDate } from "@/lib/data";
 import { commit, getData, useDetails } from "@/lib/store";
+import { phoneError } from "@/lib/phone";
 import Notes from "./Notes";
 import { Contact, Customer, Data, Deal, Kind, STAGES, STATUSES } from "@/lib/types";
 
@@ -42,6 +43,8 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
     if (kind === "customer") {
       commit([{ op: "save", kind, record: { ...base, status: get("status") as Customer["status"], industry: get("industry"), notes: getData().customers.find((c) => c.id === id)?.notes } }]);
     } else if (kind === "contact") {
+      const wrong = phoneError(get("phone"));
+      if (wrong) return setError(wrong);
       commit([{ op: "save", kind, record: { ...base, email: get("email"), phone: get("phone"), jobTitle: get("jobTitle"), customerIds: all("customerIds") } }]);
     } else {
       const value = get("value") === "" ? null : Number(get("value"));
@@ -57,7 +60,7 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
   }
 
   function remove() {
-    if (id && confirm(`Delete "${old?.name}"? This cannot be undone.`)) {
+    if (id && confirm(kind === "customer" ? customerDeleteWarning(getData(), id) : `Delete "${old?.name}"? This cannot be undone.`)) {
       commit([{ op: "delete", kind, id }]);
       close();
     }

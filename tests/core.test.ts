@@ -15,6 +15,10 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
+import { customerDeleteWarning, retireNumbers } from "../src/lib/data";
+import { numberProblem } from "../src/lib/invoices";
+import { phoneError } from "../src/lib/phone";
+import { addRows, rowChanges } from "../src/lib/sync";
 import { moneyReceived } from "../src/lib/report";
 import { answerQuestion, questionsFor } from "../src/lib/quick";
 import { DECLARATIONS } from "../src/lib/declarations";
@@ -589,4 +593,41 @@ test("money received comes from paid invoices by date paid, apart from sales", (
   assert.deepEqual(moneyReceived(data, calendarPeriod(2026, "m12").range), { total: 150.5, count: 2 });
   const answer = runTool(data, "sales_report", { year: 2026, month: 12 }, "2026-12-31");
   assert.ok("result" in answer && answer.result.money_received === "$150.50" && answer.result.total_sales === "$0.00");
+});
+
+test("a deleted invoice's number is never used again", () => {
+  const first = { ...newInvoice(emptyData(), "2027-01-01"), name: "INV-0007" };
+  const before = { ...emptyData(), invoices: [first] };
+  const after = retireNumbers(before, applyChanges(before, [{ op: "delete", kind: "invoice", id: first.id }]));
+  assert.deepEqual(after.retired, ["INV-0007"]);
+  assert.equal(nextNumber(after), "INV-0008");
+  assert.ok(numberProblem(after, "inv-0007", "other").includes("deleted"));
+  // Clearing everything keeps the numbers, and so does saving and loading.
+  assert.equal(nextNumber(retireNumbers(before, emptyData())), "INV-0008");
+  assert.equal(nextNumber(parseData(JSON.parse(JSON.stringify(after)))!), "INV-0008");
+  // In an account the row stays, holding only the number.
+  const { rows, gone } = rowChanges(before, after, true);
+  assert.deepEqual([rows, gone], [[{ id: first.id, kind: "invoice", body: { id: first.id, name: "INV-0007", deleted: true } }], []]);
+  const loaded = emptyData();
+  addRows(loaded, rows);
+  assert.deepEqual([loaded.invoices, loaded.retired], [[], ["INV-0007"]]);
+  assert.equal(rowChanges(emptyData(), after, true).rows.length, 1);
+});
+
+test("deleting a customer says what is linked to it", () => {
+  const data = { ...exampleData(), invoices: [{ ...newInvoice(emptyData(), "2027-01-01"), customerId: "ex-c1" }] };
+  const warning = customerDeleteWarning(data, "ex-c1");
+  for (const word of ["deal", "contact", "0 tasks", "1 invoice: kept"]) assert.ok(warning.includes(word), word);
+  const agent = runTool(data, "delete_record", { type: "customer", name: "Example Bakery Co." }, "2026-12-31");
+  assert.ok("proposal" in agent && agent.proposal.sections[0].fields.some((f) => f.label === "Linked invoices"));
+});
+
+test("phone fields take only digits, spaces, +, - and brackets", () => {
+  for (const ok of ["", "+1 (555) 010-2000", "0803 555 1234"]) assert.equal(phoneError(ok), "", ok);
+  for (const bad of ["555.010", "call me", "555 x12", "[555]"]) assert.ok(phoneError(bad), bad);
+  for (const c of exampleData().contacts) assert.equal(phoneError(c.phone), "", c.phone);
+  const added = runTool(exampleData(), "add_contact", { name: "New Person", phone: "abc" }, "2026-12-31");
+  assert.ok("result" in added && String(added.result.error).includes("digits"));
+  const plan = planImport(emptyData(), "contact", "name,phone\nA,123\nB,abc");
+  assert.deepEqual([plan.changes.length, plan.skipped.length], [1, 1]);
 });

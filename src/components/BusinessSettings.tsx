@@ -3,6 +3,7 @@
 import { Save, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Details, MAX_LOGO, oldQuoteBusiness } from "@/lib/details";
+import { phoneError } from "@/lib/phone";
 import { getData, saveDetails, setData, useAccount } from "@/lib/store";
 import { CURRENCIES, Currency, Data } from "@/lib/types";
 import { SAVED } from "./ProfileSettings";
@@ -49,6 +50,8 @@ export default function BusinessSettings({ data, details }: { data: Data; detail
     const get = (key: string) => String(form.get(key) ?? "").trim();
     const target = get("target") === "" ? null : Number(get("target"));
     if (target !== null && !(target > 0)) return setProblem("The monthly target must be more than 0, or left empty.");
+    const wrong = phoneError(get("businessPhone"));
+    if (wrong) return setMessage(""), setProblem(wrong);
     setProblem("");
     setMessage("Saving…");
     const currency = get("currency") as Currency;

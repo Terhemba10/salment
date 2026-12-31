@@ -2,17 +2,17 @@
 // Signed out: records live only in this browser's localStorage.
 // Signed in: they live in the account's private rows in the database.
 import { useSyncExternalStore } from "react";
-import { applyChanges, emptyData, hasRecords, ownRecords, parseData } from "./data";
+import { applyChanges, emptyData, hasRecords, ownRecords, parseData, retireNumbers } from "./data";
+import { addRows, rowChanges } from "./sync";
 import { dueCopies } from "./repeat";
 import { Details, hasDetails, parseDetails } from "./details";
 import { exampleData } from "./examples";
 import { codeOwed } from "./mfa";
 import { readCopy, removeCopies, saveCopy } from "./offline";
 import { supabase } from "./supabase";
-import { AnyKind, Change, Data, EXTRA_KINDS } from "./types";
+import { Change, Data, EXTRA_KINDS } from "./types";
 
 const KEY = "salment:v1";
-const KINDS: AnyKind[] = ["customer", "contact", "deal", ...EXTRA_KINDS];
 
 // gate: nothing of a signed-in account is shown until it is "open".
 export type Gate = "checking" | "code" | "error" | "open";
@@ -41,6 +41,7 @@ let details: Details | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 let writes = 0; // counts saves, so a slow reload cannot overwrite a newer change
 let generation = 0; // bumped on sign-in and sign-out
+let failures = 0; // saves to the account that did not work
 const listeners = new Set<() => void>();
 const userListeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -83,7 +84,7 @@ async function fetchData(owner: string): Promise<{ data: Data; details: Details;
   for (let from = 0; ; from += 1000) {
     const { data: rows, error } = await supabase.from("records").select("kind,body").order("created_at").order("id").range(from, from + 999);
     if (error) throw error;
-    for (const row of rows) (data[`${row.kind as AnyKind}s`] as unknown[] | undefined)?.push(row.body);
+    addRows(data, rows);
     if (rows.length < 1000) break;
   }
   // "*" so that this works both before and after the details column is added.
@@ -279,15 +280,16 @@ export async function copyGuestRecords(): Promise<boolean> {
   const own = guestRecords();
   if (!own) return false;
   const mine = generation;
+  const next = retireNumbers(cache!, own); // the account's own deleted numbers stay retired
   try {
-    await push(emptyData(), own, account.extras);
+    await push({ ...emptyData(), retired: cache!.retired }, next, account.extras);
   } catch {
     return false;
   }
   if (mine !== generation) return false;
   writes++;
-  cache = account.extras ? own : { ...own, tasks: [], products: [], invoices: [], expenses: [] };
-  const kept = account.extras || EXTRA_KINDS.every((k) => !own[`${k}s`].length); // else they stay in the browser too
+  cache = account.extras ? next : { ...next, tasks: [], products: [], invoices: [], expenses: [] };
+  const kept = account.extras || (!own.retired.length && EXTRA_KINDS.every((k) => !own[`${k}s`].length)); // else they stay in the browser too
   const guestDetails = localDetails("");
   if (details && !hasDetails(details) && hasDetails(guestDetails)) await saveDetails(guestDetails);
   try {
@@ -332,14 +334,7 @@ export function ready(): Promise<boolean> {
 
 async function push(before: Data, after: Data, extras: boolean) {
   // Everything saved goes in one request, so an invoice and the stock it changes are saved together or not at all.
-  const rows: { id: string; kind: AnyKind; body: unknown }[] = [];
-  const gone: string[] = [];
-  for (const kind of extras ? KINDS : KINDS.slice(0, 3)) {
-    const old = new Map(before[`${kind}s`].map((r) => [r.id, JSON.stringify(r)]));
-    for (const r of after[`${kind}s`]) if (old.get(r.id) !== JSON.stringify(r)) rows.push({ id: r.id, kind, body: r });
-    const kept = new Set(after[`${kind}s`].map((r) => r.id));
-    gone.push(...[...old.keys()].filter((id) => !kept.has(id)));
-  }
+  const { rows, gone } = rowChanges(before, after, extras);
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await supabase.from("records").upsert(rows.slice(i, i + 500), { onConflict: "user_id,id" });
     if (error) throw error;
@@ -388,13 +383,20 @@ export async function saveDetails(next: Details): Promise<"account" | "browser" 
   return where;
 }
 
+/** Resolves when everything saved so far has reached the account. False if something did not. */
+export function saved(): Promise<boolean> {
+  const before = failures;
+  return queue.then(() => failures === before);
+}
+
 /** False if nothing was changed. */
-export function setData(next: Data): boolean {
+export function setData(wanted: Data): boolean {
   if (!cache) {
     alert("Your records have not loaded yet, so nothing was changed.");
     return false;
   }
   const before = cache;
+  const next = retireNumbers(before, wanted);
   if (account.offline || offline()) {
     alert(OFFLINE);
     return false;
@@ -421,6 +423,7 @@ export function setData(next: Data): boolean {
         if (mine === generation && details) saveCopy(localStorage, account.userId, next, details);
       })
       .catch(() => {
+        failures++;
         alert("That change could not be saved to your account. Your saved records will be shown again.");
         writes++;
         return pull();

@@ -5,6 +5,7 @@ import ImportDialog from "@/components/ImportDialog";
 import { note, send } from "@/lib/agent-chat";
 import { MAX_RECORD_SECONDS } from "@/lib/attachment-rules";
 import { Attachment, fromFile, fromRecording, transcribe } from "@/lib/attachments";
+import { liveSpeechSupported, listen, LiveSpeech } from "@/lib/live-speech";
 import { readSheets } from "@/lib/read-sheet";
 import type { Sheet } from "@/lib/sheets";
 import { MAX_MESSAGE_LENGTH } from "@/lib/types";
@@ -30,6 +31,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
   const [recording, setRecording] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [writing, setWriting] = useState(false);
+  const [listening, setListening] = useState(false); // words are appearing in the box as they are said
   const [seconds, setSeconds] = useState(0);
   const camera = useRef<HTMLInputElement>(null);
   const photos = useRef<HTMLInputElement>(null);
@@ -40,6 +42,9 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
   const sendAfterStop = useRef(false);
   const starting = useRef(false);
   const gone = useRef(false);
+  const live = useRef<LiveSpeech | null>(null);
+  const liveBroken = useRef(false);
+  const beforeSpeech = useRef(""); // what the box held before the microphone was tapped
 
   useEffect(() => {
     const fill = (e: Event) => {
@@ -55,6 +60,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
     gone.current = false;
     return () => {
       gone.current = true;
+      live.current?.abort();
       const r = recorder.current;
       if (r && r.state !== "inactive") {
         r.onstop = null;
@@ -70,13 +76,19 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
-  }, [text, recording, writing]);
+    if (listening) el.scrollTop = el.scrollHeight; // keep the newest words in view
+  }, [text, recording, writing, listening]);
 
   useEffect(() => {
-    if (!recording) return;
+    if (!recording && !listening) return;
     const tick = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(tick);
-  }, [recording]);
+  }, [recording, listening]);
+
+  // The same time limit as a recording: stop listening and leave the words in the box.
+  useEffect(() => {
+    if (listening && seconds >= MAX_RECORD_SECONDS) live.current?.stop();
+  }, [listening, seconds]);
 
   useEffect(() => {
     if (!menu) return;
@@ -103,6 +115,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
   }
 
   function submit() {
+    if (listening) return stopListening(true);
     if (busy || recording || preparing || writing || (!text.trim() && !file)) return;
     deliver(text, file);
   }
@@ -173,6 +186,51 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
     } finally {
       setWriting(false);
     }
+  }
+
+  /** Words appear in the box while speaking. Browsers that cannot do this record a voice note instead. */
+  function startVoice() {
+    if (liveBroken.current || !liveSpeechSupported()) return void startRecording();
+    setProblem("");
+    setMenu(false);
+    beforeSpeech.current = text;
+    sendAfterStop.current = false;
+    try {
+      live.current = listen(text, {
+        onText: setText,
+        onEnd: (all, error) => {
+          live.current = null;
+          setListening(false);
+          if (error === "blocked") return setProblem("The microphone could not be used. Allow microphone access in your browser, then try again.");
+          if (error === "unavailable") {
+            liveBroken.current = true;
+            if (all.trim() === beforeSpeech.current.trim()) return void startRecording();
+            return setProblem("Live words stopped. Tap the microphone to carry on with a recording.");
+          }
+          if (all.length > MAX_MESSAGE_LENGTH) setProblem(`That is longer than ${MAX_MESSAGE_LENGTH} characters. Please shorten it before sending.`);
+          else if (sendAfterStop.current && all.trim()) {
+            if (!busy) deliver(all, file);
+          }
+        },
+      });
+      setSeconds(0);
+      setListening(true);
+    } catch {
+      liveBroken.current = true;
+      void startRecording();
+    }
+  }
+
+  function stopListening(sendNow: boolean) {
+    sendAfterStop.current = sendNow;
+    live.current?.stop();
+  }
+
+  function discardSpeech() {
+    live.current?.abort();
+    live.current = null;
+    setListening(false);
+    setText(beforeSpeech.current);
   }
 
   async function startRecording() {
@@ -297,6 +355,11 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
             </>
           ) : (
             <>
+              {listening ? (
+                <button type="button" className="icon" onClick={discardSpeech} aria-label="Delete these words" title="Delete">
+                  <Icon name="trash" />
+                </button>
+              ) : (
               <div className="attach" ref={attach}>
                 <button type="button" className="icon" onClick={() => setMenu(!menu)} disabled={busy} aria-expanded={menu} aria-label="Add a photo or file" title="Add">
                   <Icon name="plus" />
@@ -315,14 +378,17 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
                   </div>
                 )}
               </div>
+              )}
               <textarea
                 ref={box}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
+                readOnly={listening}
+                onPointerDown={() => listening && stopListening(false)}
                 maxLength={MAX_MESSAGE_LENGTH}
                 rows={1}
                 aria-label="Message"
-                placeholder={waiting ? "Approve or Cancel above first" : "Message Salment"}
+                placeholder={listening ? "Listening… speak now" : waiting ? "Approve or Cancel above first" : "Message Salment"}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
@@ -330,13 +396,30 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
                   }
                 }}
               />
-              <button type="button" className="icon" onClick={() => void startRecording()} disabled={busy || preparing} aria-label="Record a voice note" title="Voice note">
-                <Icon name="mic" />
-              </button>
-              {ready && (
-                <button className="icon send" disabled={busy || preparing} aria-label="Send" title="Send">
-                  <Icon name="send" />
-                </button>
+              {listening ? (
+                <>
+                  <span className="rec" style={{ flex: "none" }}>
+                    <span className="dot" aria-hidden="true" />
+                    <span role="timer">{clock(seconds)}</span>
+                  </span>
+                  <button type="button" className="icon" onClick={() => stopListening(false)} aria-label="Pause and edit" title="Pause and edit">
+                    <Icon name="pause" />
+                  </button>
+                  <button type="button" className="icon send" onClick={() => stopListening(true)} disabled={busy} aria-label="Send" title="Send">
+                    <Icon name="send" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="icon" onClick={startVoice} disabled={busy || preparing} aria-label="Record a voice note" title="Voice note">
+                    <Icon name="mic" />
+                  </button>
+                  {ready && (
+                    <button className="icon send" disabled={busy || preparing} aria-label="Send" title="Send">
+                      <Icon name="send" />
+                    </button>
+                  )}
+                </>
               )}
             </>
           )}

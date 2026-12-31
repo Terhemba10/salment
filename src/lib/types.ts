@@ -44,7 +44,7 @@ export type Invoice = {
 };
 export type Expense = { id: string; name: string; amount: number; date: string; category: string; note: string };
 
-export type Data = { customers: Customer[]; contacts: Contact[]; deals: Deal[]; tasks: Task[]; products: Product[]; invoices: Invoice[]; expenses: Expense[]; currency: Currency };
+export type Data = { customers: Customer[]; contacts: Contact[]; deals: Deal[]; tasks: Task[]; products: Product[]; invoices: Invoice[]; expenses: Expense[]; retired: string[]; currency: Currency }; // retired: numbers of deleted invoices, never used again
 export type Kind = "customer" | "contact" | "deal";
 export const EXTRA_KINDS = ["task", "product", "invoice", "expense"] as const; // need supabase/3_more_records.sql in an account
 export type AnyKind = Kind | (typeof EXTRA_KINDS)[number];

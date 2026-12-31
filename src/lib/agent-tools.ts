@@ -1,10 +1,11 @@
 // Runs the agent's tools against the visitor's records, in the browser.
 // Read tools answer at once; write tools only return a proposal for the visitor to approve.
-import { contactNames, customerName, customerTotal, dueTodayDeals, money, newId, norm, overdueDeals, pipeline, todayISO, withWonDate } from "./data";
+import { contactNames, customerName, customerTotal, dueTodayDeals, money, newId, norm, overdueDeals, pipeline, todayISO, withWonDate, customerLinks } from "./data";
 import { CHANNELS } from "./draft";
 import { localStamp, MAX_NOTE_LENGTH, notesOf, withNote } from "./notes";
 import { buildTable, DEAL_FILTERS, TABLE_VIEWS } from "./tables";
 import { amountArg as amount, Args, date, fail, Field, one, option, Outcome, Proposal, required, str, ToolError, unused, whole } from "./agent-args";
+import { phoneError } from "./phone";
 import { runWork } from "./agent-work";
 import { searchAll } from "./search";
 import { calendarPeriod, customPeriod, moneyReceived, monthLabel, Period, salesReport } from "./report";
@@ -23,6 +24,12 @@ function names(args: Args, key: string): string[] | undefined {
   if (v === undefined || v === null) return undefined;
   if (!Array.isArray(v) || v.length > 20 || v.some((x) => typeof x !== "string")) return fail(`${key} must be a list of names`);
   return v as string[];
+}
+
+function phoneArg(args: Args, key: string) {
+  const value = str(args, key);
+  const wrong = value === undefined ? "" : phoneError(value);
+  return wrong ? fail(wrong) : value;
 }
 
 const describeCustomer = (c: Customer): [string, string][] => [
@@ -176,7 +183,7 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
       if (contactName) {
         unused(data.contacts, contactName, "contact");
         const contact: Contact = {
-          id: newId(), name: contactName, email: str(args, "contact_email") ?? "", phone: str(args, "contact_phone") ?? "",
+          id: newId(), name: contactName, email: str(args, "contact_email") ?? "", phone: phoneArg(args, "contact_phone") ?? "",
           jobTitle: str(args, "contact_job_title") ?? "", customerIds: [record.id],
         };
         changes.push({ op: "save", kind: "contact", record: contact });
@@ -186,7 +193,7 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
     }
     case "add_contact": {
       const record: Contact = {
-        id: newId(), name: required(args, "name"), email: str(args, "email") ?? "", phone: str(args, "phone") ?? "",
+        id: newId(), name: required(args, "name"), email: str(args, "email") ?? "", phone: phoneArg(args, "phone") ?? "",
         jobTitle: str(args, "job_title") ?? "", customerIds: (names(args, "customer_names") ?? []).map((n) => one(data.customers, n, "customer").id),
       };
       unused(data.contacts, record.name, "contact");
@@ -214,7 +221,7 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
       const old = one(data.contacts, required(args, "name"), "contact");
       const linked = names(args, "customer_names");
       const record: Contact = {
-        ...old, name: str(args, "new_name") || old.name, email: str(args, "email") ?? old.email, phone: str(args, "phone") ?? old.phone,
+        ...old, name: str(args, "new_name") || old.name, email: str(args, "email") ?? old.email, phone: phoneArg(args, "phone") ?? old.phone,
         jobTitle: str(args, "job_title") ?? old.jobTitle, customerIds: linked ? linked.map((n) => one(data.customers, n, "customer").id) : old.customerIds,
       };
       unused(data.contacts, record.name, "contact", old.id);
@@ -244,6 +251,7 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
         const r = one(data.customers, recordName, type);
         [id, rows] = [r.id, describeCustomer(r)];
         if (r.notes?.length) rows.push(["Notes", `${r.notes.length} (removed with the customer)`]);
+        for (const l of customerLinks(data, r.id)) rows.push([`Linked ${l.label}s`, l.count ? `${l.count}: ${l.effect}` : "0"]);
       } else if (type === "contact") {
         const r = one(data.contacts, recordName, type);
         [id, rows] = [r.id, describeContact(data, r)];

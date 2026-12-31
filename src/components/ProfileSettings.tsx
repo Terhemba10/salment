@@ -2,6 +2,7 @@
 import { LogIn, LogOut, Save } from "lucide-react";
 import { useState } from "react";
 import { Details } from "@/lib/details";
+import { phoneError } from "@/lib/phone";
 import { leaveGuest, saveDetails, signOut, useAccount } from "@/lib/store";
 import ThemeSwitch from "./ThemeSwitch";
 
@@ -14,12 +15,16 @@ export const SAVED = {
 export default function ProfileSettings({ details }: { details: Details }) {
   const { userId, email } = useAccount();
   const [message, setMessage] = useState("");
+  const [problem, setProblem] = useState("");
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    const phone = String(form.get("phone")).trim();
+    setProblem(phoneError(phone));
+    if (phoneError(phone)) return setMessage("");
     setMessage("Saving…");
-    setMessage(SAVED[await saveDetails({ ...details, name: String(form.get("name")).trim(), phone: String(form.get("phone")).trim() })]);
+    setMessage(SAVED[await saveDetails({ ...details, name: String(form.get("name")).trim(), phone })]);
   }
 
   return (
@@ -61,6 +66,11 @@ export default function ProfileSettings({ details }: { details: Details }) {
           <Save aria-hidden />
           Save profile
         </button>
+        {problem && (
+          <p className="error" role="alert">
+            {problem}
+          </p>
+        )}
         {message && <p role="status">{message}</p>}
       </form>
       <section className="card narrow">
