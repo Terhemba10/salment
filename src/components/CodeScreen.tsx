@@ -2,8 +2,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { checkCode, verifiedFactors } from "@/lib/mfa";
-import { recheck } from "@/lib/store";
-import { supabase } from "@/lib/supabase";
+import { signOut, recheck } from "@/lib/store";
 import { CodeField } from "./SecuritySettings";
 import ThemeSwitch from "./ThemeSwitch";
 
@@ -38,7 +37,7 @@ export default function CodeScreen({ failed }: { failed: boolean }) {
           <button className="primary" onClick={() => void recheck()}>
             Try again
           </button>
-          <button className="link swap" onClick={() => void supabase.auth.signOut({ scope: "local" })}>
+          <button className="link swap" onClick={() => void signOut()}>
             Sign out
           </button>
         </div>
@@ -55,7 +54,7 @@ export default function CodeScreen({ failed }: { failed: boolean }) {
           <button className="primary" disabled={busy}>
             {busy ? "Please wait…" : "Continue"}
           </button>
-          <button type="button" className="link swap" onClick={() => void supabase.auth.signOut({ scope: "local" })}>
+          <button type="button" className="link swap" onClick={() => void signOut()}>
             Sign out
           </button>
         </form>

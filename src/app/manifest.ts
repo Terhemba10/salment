@@ -1,12 +1,14 @@
 import type { MetadataRoute } from "next";
 
-/** Gives Android phones the name and icon when Salment is added to the home screen. */
+/** Lets Salment be installed on a phone, with its name and icon. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Salment",
     short_name: "Salment",
     start_url: "/",
-    display: "browser",
+    display: "standalone",
+    background_color: "#ffffff",
+    theme_color: "#ffffff",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },

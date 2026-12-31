@@ -2,8 +2,7 @@
 import { LogIn, LogOut, Save } from "lucide-react";
 import { useState } from "react";
 import { Details } from "@/lib/details";
-import { leaveGuest, saveDetails, useAccount } from "@/lib/store";
-import { supabase } from "@/lib/supabase";
+import { leaveGuest, saveDetails, signOut, useAccount } from "@/lib/store";
 import ThemeSwitch from "./ThemeSwitch";
 
 export const SAVED = {
@@ -32,7 +31,7 @@ export default function ProfileSettings({ details }: { details: Details }) {
               Signed in as <strong>{email}</strong>
             </p>
             <p className="muted">Your customers, contacts, deals and chat history are saved in your account. Only you can see them.</p>
-            <button onClick={() => void supabase.auth.signOut({ scope: "local" })}>
+            <button onClick={() => void signOut()}>
               <LogOut aria-hidden />
               Sign out
             </button>

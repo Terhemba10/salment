@@ -414,3 +414,4 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--line); }
 .feature-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
 .setup { display: flex; flex-direction: column; gap: 10px; }
 .setup > label { display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
+.notice.offline { background: var(--notice); border: 1px solid var(--notice-line); font-weight: 600; }

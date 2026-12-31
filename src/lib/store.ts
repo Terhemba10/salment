@@ -7,6 +7,7 @@ import { dueCopies } from "./repeat";
 import { Details, hasDetails, parseDetails } from "./details";
 import { exampleData } from "./examples";
 import { codeOwed } from "./mfa";
+import { readCopy, removeCopies, saveCopy } from "./offline";
 import { supabase } from "./supabase";
 import { AnyKind, Change, Data, EXTRA_KINDS } from "./types";
 
@@ -16,9 +17,23 @@ const KINDS: AnyKind[] = ["customer", "contact", "deal", ...EXTRA_KINDS];
 // gate: nothing of a signed-in account is shown until it is "open".
 export type Gate = "checking" | "code" | "error" | "open";
 // extras: whether tasks, products, invoices and expenses can be saved (see supabase/3_more_records.sql).
-export type Account = { known: boolean; userId: string; email: string; problem: string; guest: boolean; recovering: boolean; gate: Gate; extras: boolean };
-const unknown: Account = { known: false, userId: "", email: "", problem: "", guest: false, recovering: false, gate: "open", extras: true };
+export type Account = { known: boolean; userId: string; email: string; problem: string; guest: boolean; recovering: boolean; gate: Gate; extras: boolean; offline: boolean };
+const unknown: Account = { known: false, userId: "", email: "", problem: "", guest: false, recovering: false, gate: "open", extras: true, offline: false };
 const GUEST = "salment:guest"; // set when a visitor chooses to try Salment without an account
+const SESSION = "sb-xkfcwdczdgzipysoawht-auth-token"; // where the sign-in library keeps the session
+
+export const OFFLINE = "You’re offline. You can look at your records, but not change them.";
+const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
+/** Shows this account's kept copy, to look at only. False if there is none. */
+function showCopy() {
+  const copy = readCopy(localStorage, account.userId);
+  if (!copy) return false;
+  cache = copy.data;
+  details = copy.details;
+  account = { ...account, offline: true, gate: "open", problem: "" };
+  return true;
+}
 
 let account = unknown;
 let cache: Data | null = null;
@@ -84,11 +99,17 @@ async function fetchData(owner: string): Promise<{ data: Data; details: Details;
 async function pull() {
   const mine = generation;
   const before = writes;
+  if (offline()) {
+    if (cache) account = { ...account, offline: true };
+    else if (!showCopy()) account = { ...account, offline: true, gate: "open", problem: "You’re offline, and there is no saved copy of your records on this device." };
+    return emit();
+  }
   try {
     const owed = await codeOwed();
     if (mine !== generation) return;
     if (owed) {
       cache = details = null;
+      removeCopies(localStorage);
       account = { ...account, gate: "code", problem: "" };
       return emit();
     }
@@ -109,20 +130,22 @@ async function pull() {
     if (mine !== generation || before !== writes) return;
     cache = loaded.data;
     details = loaded.details;
-    account = { ...account, problem: "", extras: loaded.extras };
+    account = { ...account, problem: "", extras: loaded.extras, offline: false };
+    saveCopy(localStorage, account.userId, loaded.data, loaded.details);
     emit();
     catchUp();
     return;
   } catch {
     if (mine !== generation) return;
-    if (!cache) account = { ...account, problem: "Your records could not be loaded. Check your connection, then reload the page." };
+    // Connected to a network that leads nowhere counts as offline too.
+    if (!cache && !showCopy()) account = { ...account, problem: "Your records could not be loaded. Check your connection, then reload the page." };
   }
   emit();
 }
 
 /** Creates the copies of repeating tasks and invoices that have become due. */
 function catchUp() {
-  if (!cache || (account.userId && !account.extras)) return;
+  if (!cache || account.offline || (account.userId && !account.extras)) return;
   const changes = dueCopies(cache);
   if (changes.length) commit(changes);
 }
@@ -142,7 +165,8 @@ function switchTo(userId: string, email: string) {
   } catch {
     // storage blocked: the sign-in screen is simply shown again next visit
   }
-  account = { known: true, userId, email, problem: "", guest, recovering: false, gate: userId ? "checking" : "open", extras: true };
+  account = { known: true, userId, email, problem: "", guest, recovering: false, gate: userId ? "checking" : "open", extras: true, offline: offline() };
+  if (userId) removeCopies(localStorage, userId); // never keep another account's records
   cache = userId ? null : loadLocal();
   details = userId ? null : localDetails("");
   if (changed) userListeners.forEach((l) => l());
@@ -155,7 +179,10 @@ if (typeof window !== "undefined") {
   // Deferred: calling the database from inside this callback can lock up the sign-in library.
   supabase.auth.onAuthStateChange((event, session) =>
     setTimeout(() => {
-      switchTo(session?.user.id ?? "", session?.user.email ?? "");
+      // Offline, an expired session cannot be renewed, but the person has not signed out.
+      const kept = !session && event === "INITIAL_SESSION" && offline() ? storedUser() : null;
+      if (event === "SIGNED_OUT") removeCopies(localStorage);
+      switchTo(session?.user.id ?? kept?.id ?? "", session?.user.email ?? kept?.email ?? "");
       // The visitor came from a "forgot password" email: ask for the new password.
       if (event === "PASSWORD_RECOVERY") setRecovering(true);
     }, 0),
@@ -166,12 +193,38 @@ if (typeof window !== "undefined") {
     if (account.userId) void queue.then(pull);
     else catchUp();
   });
+  window.addEventListener("offline", () => {
+    account = { ...account, offline: true };
+    emit();
+  });
+  window.addEventListener("online", () => {
+    account = { ...account, offline: false };
+    emit();
+    if (account.userId) void queue.then(pull);
+    else catchUp();
+  });
   window.addEventListener("storage", (e) => {
     if (account.known && !account.userId && (e.key === KEY || e.key === null)) {
       cache = loadLocal();
       emit();
     }
   });
+}
+
+function storedUser(): { id: string; email: string } | null {
+  try {
+    const user = JSON.parse(localStorage.getItem(SESSION) ?? "null")?.user;
+    return user?.id ? { id: user.id, email: user.email ?? "" } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Signs out on this device and removes the offline copy. */
+export async function signOut() {
+  if (offline()) return alert("You’re offline. Reconnect to sign out.");
+  removeCopies(localStorage);
+  await supabase.auth.signOut({ scope: "local" });
 }
 
 /** Try again after a code was accepted, or after the check could not be made. */
@@ -303,6 +356,11 @@ async function push(before: Data, after: Data, extras: boolean) {
 export async function saveDetails(next: Details): Promise<"account" | "browser" | "failed"> {
   const owner = account.userId;
   const before = details;
+  if (account.offline) {
+    details = before;
+    alert(OFFLINE);
+    return "failed";
+  }
   details = next;
   writes++;
   emit();
@@ -320,6 +378,7 @@ export async function saveDetails(next: Details): Promise<"account" | "browser" 
       where = "failed"; // anything but "the database has no place for this yet"
     }
   }
+  if (where !== "failed" && owner === account.userId && cache) saveCopy(localStorage, owner, cache, next);
   if (where === "failed" && owner === account.userId) {
     details = before;
     emit();
@@ -334,6 +393,10 @@ export function setData(next: Data): boolean {
     return false;
   }
   const before = cache;
+  if (account.offline || offline()) {
+    alert(OFFLINE);
+    return false;
+  }
   if (account.userId && !account.extras && EXTRA_KINDS.some((k) => next[`${k}s`].length)) {
     alert("Your account cannot save this yet: the database needs an update. Nothing was changed.");
     return false;
@@ -350,7 +413,11 @@ export function setData(next: Data): boolean {
     const mine = generation;
     const extras = account.extras;
     queue = queue
-      .then(() => (mine === generation ? push(before, next, extras) : undefined))
+      .then(async () => {
+        if (mine !== generation) return;
+        await push(before, next, extras);
+        if (mine === generation && details) saveCopy(localStorage, account.userId, next, details);
+      })
       .catch(() => {
         alert("That change could not be saved to your account. Your saved records will be shown again.");
         writes++;

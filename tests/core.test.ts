@@ -15,6 +15,7 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
+import { readCopy, removeCopies, saveCopy } from "../src/lib/offline";
 import { isOn, kindOn } from "../src/lib/features";
 import { searchAll } from "../src/lib/search";
 import { dueCopies, occurrence, setRepeat } from "../src/lib/repeat";
@@ -518,4 +519,17 @@ test("features are on until hidden, and the agent switch is remembered", () => {
   assert.deepEqual([isOn(details, "invoices"), isOn(details, "tasks"), kindOn(details, "invoice"), kindOn(details, "customer")], [false, true, false, true]);
   assert.equal(details.agentOff, true);
   assert.equal(parseDetails({ name: "old" }).agentOff, false);
+});
+
+test("the offline copy is per account and removed on sign-out", () => {
+  const map = new Map<string, string>([["salment:theme", "dark"]]);
+  const store = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k), key: (i: number) => [...map.keys()][i] ?? null, get length() { return map.size; } };
+  saveCopy(store, "anna", exampleData(), parseDetails({ name: "Anna" }));
+  saveCopy(store, "ben", emptyData(), parseDetails(null));
+  assert.equal(readCopy(store, "anna")!.details.name, "Anna");
+  assert.equal(readCopy(store, "carl"), null);
+  removeCopies(store, "ben");
+  assert.deepEqual([readCopy(store, "anna"), !!readCopy(store, "ben")], [null, true]);
+  removeCopies(store);
+  assert.deepEqual([...map.keys()], ["salment:theme"]);
 });

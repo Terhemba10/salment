@@ -3,9 +3,9 @@ import { Building2, CalendarCheck, Handshake, LayoutDashboard, Menu, MessageSqua
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Feature, isOn } from "@/lib/features";
-import { useAccount, useDetails } from "@/lib/store";
+import { OFFLINE, useAccount, useDetails } from "@/lib/store";
 import AuthScreen from "./AuthScreen";
 import CodeScreen from "./CodeScreen";
 import GuestImport from "./GuestImport";
@@ -29,8 +29,12 @@ const PAGES = [
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const { known, userId, email, problem, guest, recovering, gate } = useAccount();
+  const { known, userId, email, problem, guest, recovering, gate, offline } = useAccount();
   const details = useDetails();
+  useEffect(() => {
+    // Only in the built app: while developing it would serve old files.
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js");
+  }, []);
   if (!known || gate === "checking")
     return (
       <div className="signin">
@@ -84,6 +88,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </nav>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <main>
+        {offline && (
+          <p className="notice offline no-print" role="status">
+            {OFFLINE}
+          </p>
+        )}
         {problem && (
           <p className="error" role="alert">
             {problem}
