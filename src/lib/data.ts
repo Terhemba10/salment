@@ -1,13 +1,14 @@
 // Pure data logic: no browser APIs, so it can be tested on its own.
 import { validNotes } from "./notes";
-import { Change, Contact, CURRENCIES, Customer, Data, Deal, Kind, STAGES, STATUSES } from "./types";
+import { validExtras } from "./valid";
+import { AnyKind, Change, Contact, CURRENCIES, Customer, Data, Deal, EXTRA_KINDS, STAGES, STATUSES } from "./types";
 
 export const newId = () => crypto.randomUUID();
 export const norm = (s: string) => s.trim().toLowerCase();
-export const emptyData = (currency: Data["currency"] = "USD"): Data => ({ customers: [], contacts: [], deals: [], currency });
+export const emptyData = (currency: Data["currency"] = "USD"): Data => ({ customers: [], contacts: [], deals: [], tasks: [], products: [], invoices: [], expenses: [], currency });
 
-export function listOf(data: Data, kind: Kind): { id: string; name: string }[] {
-  return kind === "customer" ? data.customers : kind === "contact" ? data.contacts : data.deals;
+export function listOf(data: Data, kind: AnyKind): { id: string; name: string }[] {
+  return data[`${kind}s`];
 }
 
 export const findByName = <T extends { name: string }>(list: T[], name: string): T[] =>
@@ -17,7 +18,7 @@ export function applyChanges(data: Data, changes: Change[]): Data {
   let next = data;
   for (const c of changes) {
     if (c.op === "save") {
-      const key = `${c.kind}s` as "customers" | "contacts" | "deals";
+      const key = `${c.kind}s` as const;
       const list = next[key] as { id: string }[];
       const exists = list.some((r) => r.id === c.record.id);
       next = { ...next, [key]: exists ? list.map((r) => (r.id === c.record.id ? c.record : r)) : [...list, c.record] };
@@ -27,6 +28,8 @@ export function applyChanges(data: Data, changes: Change[]): Data {
         customers: next.customers.filter((r) => r.id !== c.id),
         contacts: next.contacts.map((r) => ({ ...r, customerIds: r.customerIds.filter((i) => i !== c.id) })),
         deals: next.deals.map((r) => (r.customerId === c.id ? { ...r, customerId: "" } : r)),
+        tasks: next.tasks.map((r) => (r.customerId === c.id ? { ...r, customerId: "" } : r)),
+        invoices: next.invoices.map((r) => (r.customerId === c.id ? { ...r, customerId: "" } : r)),
       };
     } else if (c.kind === "contact") {
       next = {
@@ -34,8 +37,15 @@ export function applyChanges(data: Data, changes: Change[]): Data {
         contacts: next.contacts.filter((r) => r.id !== c.id),
         deals: next.deals.map((r) => ({ ...r, contactIds: r.contactIds.filter((i) => i !== c.id) })),
       };
+    } else if (c.kind === "deal") {
+      next = {
+        ...next,
+        deals: next.deals.filter((r) => r.id !== c.id),
+        tasks: next.tasks.map((r) => (r.dealId === c.id ? { ...r, dealId: "" } : r)),
+      };
     } else {
-      next = { ...next, deals: next.deals.filter((r) => r.id !== c.id) };
+      const key = `${c.kind}s` as const;
+      next = { ...next, [key]: (next[key] as { id: string }[]).filter((r) => r.id !== c.id) };
     }
   }
   return next;
@@ -129,7 +139,8 @@ export function upcomingDeals(data: Data, today = todayISO()) {
     .sort((a, b) => a.followUpDate.localeCompare(b.followUpDate));
 }
 
-export const hasRecords = (data: Data) => data.customers.length + data.contacts.length + data.deals.length > 0;
+export const hasRecords = (data: Data) =>
+  data.customers.length + data.contacts.length + data.deals.length + EXTRA_KINDS.reduce((n, k) => n + data[`${k}s`].length, 0) > 0;
 
 /**
  * The records a visitor added themselves, without the made-up examples.
@@ -140,9 +151,10 @@ export function ownRecords(data: Data): Data {
   const deals = data.deals.filter(own);
   const usedContacts = new Set(deals.flatMap((d) => d.contactIds));
   const contacts = data.contacts.filter((c) => own(c) || usedContacts.has(c.id));
-  const usedCustomers = new Set([...deals.map((d) => d.customerId), ...contacts.flatMap((c) => c.customerIds)]);
+  const { tasks, products, invoices, expenses } = data; // there are no example ones
+  const usedCustomers = new Set([...deals.map((d) => d.customerId), ...contacts.flatMap((c) => c.customerIds), ...tasks.map((t) => t.customerId), ...invoices.map((i) => i.customerId)]);
   const customers = data.customers.filter((c) => own(c) || usedCustomers.has(c.id));
-  return { customers, contacts, deals, currency: data.currency };
+  return { customers, contacts, deals, tasks, products, invoices, expenses, currency: data.currency };
 }
 
 export const pipeline = (data: Data) =>
@@ -176,5 +188,5 @@ export function parseData(raw: unknown): Data | null {
         str(x.followUpDate) && str(x.nextStep) && str(x.customerId) && ids(x.contactIds) && (x.wonDate === undefined || str(x.wonDate)),
     );
   if (!ok) return null;
-  return { ...d, currency: CURRENCIES.includes(d.currency) ? d.currency : "USD" };
+  return { ...d, ...validExtras(d), currency: CURRENCIES.includes(d.currency) ? d.currency : "USD" };
 }

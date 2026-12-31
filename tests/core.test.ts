@@ -12,6 +12,9 @@ import { calendarPeriod, customPeriod, salesReport, targetProgress, type Period 
 import { contactLines, hasDetails, parseDetails } from "../src/lib/details";
 import { strFromU8, unzipSync } from "fflate";
 import writeXlsx from "write-excel-file/node";
+import { tasksIn } from "../src/lib/tasks";
+import { pageOf } from "../src/lib/paging";
+import type { Task } from "../src/lib/types";
 import readXlsx from "read-excel-file/node";
 import { mappedCsv, sheetProblem, suggestMapping, tidy } from "../src/lib/sheets";
 import { buildTable, excelRows, tableText, type ChatTable } from "../src/lib/tables";
@@ -402,4 +405,25 @@ test("sheet limits, and long cells stay inside the record size limit", () => {
   const plan = planImport(emptyData(), "deal", mappedCsv({ name: "s", rows: [["a", "b"], [long, long]] }, ["name", "next_step"]));
   assert.ok(Buffer.byteLength(JSON.stringify(plan.changes[0])) < 20_000);
   assert.ok(plan.warnings.some((w) => w.includes("shortened")));
+});
+
+const aTask = (id: string, dueDate: string, done = false): Task => ({ id, name: id, note: "", dueDate, done, customerId: "ex-c1", dealId: "ex-d1" });
+
+test("tasks fall under today, overdue, upcoming or done, and lose links that are deleted", () => {
+  const data = applyChanges(exampleData(), [aTask("late", "2027-01-01"), aTask("now", "2027-01-02"), aTask("later", ""), aTask("over", "2027-01-01", true)].map((record) => ({ op: "save", kind: "task", record }) as const));
+  const ids = (f: "Today" | "Overdue" | "Upcoming" | "Done") => tasksIn(data, f, "2027-01-02").map((t) => t.id);
+  assert.deepEqual([ids("Overdue"), ids("Today"), ids("Upcoming"), ids("Done")], [["late"], ["now"], ["later"], ["over"]]);
+  const after = applyChanges(data, [{ op: "delete", kind: "deal", id: "ex-d1" }, { op: "delete", kind: "customer", id: "ex-c1" }]);
+  assert.ok(after.tasks.every((t) => !t.dealId && !t.customerId));
+});
+
+test("data saved before the new records existed still loads, and one bad row is dropped, not all", () => {
+  const old = { customers: [], contacts: [], deals: [], currency: "USD" };
+  assert.deepEqual(parseData(old)!.tasks, []);
+  assert.deepEqual(parseData({ ...old, tasks: [aTask("a", ""), { id: "b" }] })!.tasks.map((t) => t.id), ["a"]);
+});
+
+test("a long list is shown one page at a time", () => {
+  const rows = Array.from({ length: 60 }, (_, i) => i);
+  assert.deepEqual([pageOf(rows, 0).rows.length, pageOf(rows, 9).rows[0], pageOf(rows, 9).pages, pageOf([], 3).page], [25, 50, 3, 0]);
 });

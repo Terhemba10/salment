@@ -7,15 +7,16 @@ import { Details, hasDetails, parseDetails } from "./details";
 import { exampleData } from "./examples";
 import { codeOwed } from "./mfa";
 import { supabase } from "./supabase";
-import { Change, Data, Kind } from "./types";
+import { AnyKind, Change, Data, EXTRA_KINDS } from "./types";
 
 const KEY = "salment:v1";
-const KINDS: Kind[] = ["customer", "contact", "deal"];
+const KINDS: AnyKind[] = ["customer", "contact", "deal", ...EXTRA_KINDS];
 
 // gate: nothing of a signed-in account is shown until it is "open".
 export type Gate = "checking" | "code" | "error" | "open";
-export type Account = { known: boolean; userId: string; email: string; problem: string; guest: boolean; recovering: boolean; gate: Gate };
-const unknown: Account = { known: false, userId: "", email: "", problem: "", guest: false, recovering: false, gate: "open" };
+// extras: whether tasks, products, invoices and expenses can be saved (see supabase/3_more_records.sql).
+export type Account = { known: boolean; userId: string; email: string; problem: string; guest: boolean; recovering: boolean; gate: Gate; extras: boolean };
+const unknown: Account = { known: false, userId: "", email: "", problem: "", guest: false, recovering: false, gate: "open", extras: true };
 const GUEST = "salment:guest"; // set when a visitor chooses to try Salment without an account
 
 let account = unknown;
@@ -61,12 +62,12 @@ function keepDetails(owner: string, value: Details) {
   }
 }
 
-async function fetchData(owner: string): Promise<{ data: Data; details: Details }> {
+async function fetchData(owner: string): Promise<{ data: Data; details: Details; extras: boolean }> {
   const data = emptyData();
   for (let from = 0; ; from += 1000) {
     const { data: rows, error } = await supabase.from("records").select("kind,body").order("created_at").order("id").range(from, from + 999);
     if (error) throw error;
-    for (const row of rows) (data[`${row.kind as Kind}s`] as unknown[]).push(row.body);
+    for (const row of rows) (data[`${row.kind as AnyKind}s`] as unknown[] | undefined)?.push(row.body);
     if (rows.length < 1000) break;
   }
   // "*" so that this works both before and after the details column is added.
@@ -75,7 +76,8 @@ async function fetchData(owner: string): Promise<{ data: Data; details: Details 
   if (settings) data.currency = settings.currency;
   const parsed = parseData(data);
   if (!parsed) throw new Error("Unreadable records");
-  return { data: parsed, details: settings?.details ? parseDetails(settings.details) : localDetails(owner) };
+  const { error: notReady } = await supabase.rpc("salment_records_version");
+  return { data: parsed, details: settings?.details ? parseDetails(settings.details) : localDetails(owner), extras: !notReady };
 }
 
 async function pull() {
@@ -106,7 +108,7 @@ async function pull() {
     if (mine !== generation || before !== writes) return;
     cache = loaded.data;
     details = loaded.details;
-    account = { ...account, problem: "" };
+    account = { ...account, problem: "", extras: loaded.extras };
   } catch {
     if (mine !== generation) return;
     if (!cache) account = { ...account, problem: "Your records could not be loaded. Check your connection, then reload the page." };
@@ -129,7 +131,7 @@ function switchTo(userId: string, email: string) {
   } catch {
     // storage blocked: the sign-in screen is simply shown again next visit
   }
-  account = { known: true, userId, email, problem: "", guest, recovering: false, gate: userId ? "checking" : "open" };
+  account = { known: true, userId, email, problem: "", guest, recovering: false, gate: userId ? "checking" : "open", extras: true };
   cache = userId ? null : loadLocal();
   details = userId ? null : localDetails("");
   if (changed) userListeners.forEach((l) => l());
@@ -211,17 +213,18 @@ export async function copyGuestRecords(): Promise<boolean> {
   if (!own) return false;
   const mine = generation;
   try {
-    await push(emptyData(), own);
+    await push(emptyData(), own, account.extras);
   } catch {
     return false;
   }
   if (mine !== generation) return false;
   writes++;
-  cache = own;
+  cache = account.extras ? own : { ...own, tasks: [], products: [], invoices: [], expenses: [] };
+  const kept = account.extras || EXTRA_KINDS.every((k) => !own[`${k}s`].length); // else they stay in the browser too
   const guestDetails = localDetails("");
   if (details && !hasDetails(details) && hasDetails(guestDetails)) await saveDetails(guestDetails);
   try {
-    localStorage.removeItem(KEY);
+    if (kept) localStorage.removeItem(KEY);
   } catch {
     // storage blocked: the account is no longer empty, so they are not offered again
   }
@@ -255,21 +258,23 @@ export function ready(): Promise<boolean> {
   });
 }
 
-async function push(before: Data, after: Data) {
-  for (const kind of KINDS) {
+async function push(before: Data, after: Data, extras: boolean) {
+  // Everything saved goes in one request, so an invoice and the stock it changes are saved together or not at all.
+  const rows: { id: string; kind: AnyKind; body: unknown }[] = [];
+  const gone: string[] = [];
+  for (const kind of extras ? KINDS : KINDS.slice(0, 3)) {
     const old = new Map(before[`${kind}s`].map((r) => [r.id, JSON.stringify(r)]));
-    const changed = after[`${kind}s`].filter((r) => old.get(r.id) !== JSON.stringify(r));
+    for (const r of after[`${kind}s`]) if (old.get(r.id) !== JSON.stringify(r)) rows.push({ id: r.id, kind, body: r });
     const kept = new Set(after[`${kind}s`].map((r) => r.id));
-    const gone = [...old.keys()].filter((id) => !kept.has(id));
-    for (let i = 0; i < changed.length; i += 500) {
-      const rows = changed.slice(i, i + 500).map((r) => ({ id: r.id, kind, body: r }));
-      const { error } = await supabase.from("records").upsert(rows, { onConflict: "user_id,id" });
-      if (error) throw error;
-    }
-    for (let i = 0; i < gone.length; i += 100) {
-      const { error } = await supabase.from("records").delete().in("id", gone.slice(i, i + 100));
-      if (error) throw error;
-    }
+    gone.push(...[...old.keys()].filter((id) => !kept.has(id)));
+  }
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await supabase.from("records").upsert(rows.slice(i, i + 500), { onConflict: "user_id,id" });
+    if (error) throw error;
+  }
+  for (let i = 0; i < gone.length; i += 100) {
+    const { error } = await supabase.from("records").delete().in("id", gone.slice(i, i + 100));
+    if (error) throw error;
   }
   if (before.currency !== after.currency) {
     const { error } = await supabase.from("settings").upsert({ currency: after.currency }, { onConflict: "user_id" });
@@ -312,6 +317,10 @@ export function setData(next: Data): boolean {
     return false;
   }
   const before = cache;
+  if (account.userId && !account.extras && EXTRA_KINDS.some((k) => next[`${k}s`].length)) {
+    alert("Your account cannot save this yet: the database needs an update. Nothing was changed.");
+    return false;
+  }
   cache = next;
   if (!account.userId) {
     try {
@@ -322,8 +331,9 @@ export function setData(next: Data): boolean {
   } else {
     writes++;
     const mine = generation;
+    const extras = account.extras;
     queue = queue
-      .then(() => (mine === generation ? push(before, next) : undefined))
+      .then(() => (mine === generation ? push(before, next, extras) : undefined))
       .catch(() => {
         alert("That change could not be saved to your account. Your saved records will be shown again.");
         writes++;

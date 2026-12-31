@@ -23,13 +23,40 @@ export type Deal = {
   wonDate?: string; // YYYY-MM-DD; only on Won deals, and absent when not known
 };
 
-export type Data = { customers: Customer[]; contacts: Contact[]; deals: Deal[]; currency: Currency };
+export type Every = "weekly" | "monthly" | "yearly";
+/** A repeating task or invoice: copies are due at `from` plus 1, 2, 3 … periods. `made` counts the periods dealt with. */
+export type Repeat = { every: Every; from: string; made: number; paused?: boolean };
+export type Task = { id: string; name: string; note: string; dueDate: string; done: boolean; customerId: string; dealId: string; repeat?: Repeat };
+export type Product = { id: string; name: string; price: number | null; stock: number | null; low: number | null }; // no stock count for a service
+export type InvoiceItem = { description: string; quantity: number; price: number; productId?: string };
+export const INVOICE_STATUSES = ["Unpaid", "Paid", "Cancelled"] as const; // "Overdue" is worked out from the due date
+export type Invoice = {
+  id: string;
+  name: string; // the invoice number
+  customerId: string;
+  billTo: string; // the customer's name, kept even if the customer is later removed
+  items: InvoiceItem[];
+  issueDate: string;
+  dueDate: string;
+  status: (typeof INVOICE_STATUSES)[number];
+  paidDate?: string;
+  repeat?: Repeat;
+};
+export type Expense = { id: string; name: string; amount: number; date: string; category: string; note: string };
+
+export type Data = { customers: Customer[]; contacts: Contact[]; deals: Deal[]; tasks: Task[]; products: Product[]; invoices: Invoice[]; expenses: Expense[]; currency: Currency };
 export type Kind = "customer" | "contact" | "deal";
+export const EXTRA_KINDS = ["task", "product", "invoice", "expense"] as const; // need supabase/3_more_records.sql in an account
+export type AnyKind = Kind | (typeof EXTRA_KINDS)[number];
 
 export type Change =
   | { op: "save"; kind: "customer"; record: Customer }
   | { op: "save"; kind: "contact"; record: Contact }
   | { op: "save"; kind: "deal"; record: Deal }
-  | { op: "delete"; kind: Kind; id: string };
+  | { op: "save"; kind: "task"; record: Task }
+  | { op: "save"; kind: "product"; record: Product }
+  | { op: "save"; kind: "invoice"; record: Invoice }
+  | { op: "save"; kind: "expense"; record: Expense }
+  | { op: "delete"; kind: AnyKind; id: string };
 
 export const MAX_MESSAGE_LENGTH = 1000;

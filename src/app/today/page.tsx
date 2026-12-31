@@ -3,6 +3,9 @@ import { CalendarClock, CalendarDays, CircleCheck, Pencil, Sun } from "lucide-re
 import { useState } from "react";
 import Empty from "@/components/Empty";
 import RecordForm, { Editing } from "@/components/RecordForm";
+import TaskForm from "@/components/TaskForm";
+import TaskList from "@/components/TaskList";
+import { tasksIn } from "@/lib/tasks";
 import { customerName, dueTodayDeals, isValidDate, overdueDeals, shortDate, todayISO, upcomingDeals } from "@/lib/data";
 import { setFollowUp as save } from "@/lib/follow";
 import { useData } from "@/lib/store";
@@ -45,8 +48,10 @@ function FollowUp({ data, deal, open }: { data: Data; deal: Deal; open: () => vo
 export default function Today() {
   const data = useData();
   const [editing, setEditing] = useState<Editing>(null);
+  const [task, setTask] = useState<{ id?: string } | null>(null);
   if (!data) return <p className="muted">Loading…</p>;
   const today = todayISO();
+  const tasks = [...tasksIn(data, "Overdue", today), ...tasksIn(data, "Today", today)];
   const groups = [
     { title: "Overdue", deals: overdueDeals(data, today), empty: "Nothing is overdue. You are up to date.", icon: CircleCheck },
     { title: "Due today", deals: dueTodayDeals(data, today), empty: "Nothing is due today. Look at the next 7 days below.", icon: Sun },
@@ -57,6 +62,10 @@ export default function Today() {
       <div className="head">
         <h1>Today</h1>
       </div>
+      <section className="card">
+        <h2>Tasks due ({tasks.length})</h2>
+        {tasks.length === 0 ? <Empty icon={CircleCheck}>No tasks are overdue or due today.</Empty> : <TaskList data={data} tasks={tasks} open={(id) => setTask({ id })} />}
+      </section>
       {groups.map(({ title, deals, empty, icon }) => (
         <section key={title} className="card">
           <h2 className={title === "Overdue" && deals.length ? "overdue" : undefined}>
@@ -74,6 +83,7 @@ export default function Today() {
         </section>
       ))}
       <RecordForm data={data} editing={editing} onClose={() => setEditing(null)} />
+      {task && <TaskForm data={data} id={task.id} onClose={() => setTask(null)} />}
     </>
   );
 }

@@ -395,3 +395,10 @@ button.due-open:focus-visible::after { outline: 2px solid var(--accent); outline
 .mapping li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; overflow-wrap: anywhere; }
 .import-dialog label.inline { flex-direction: row; align-items: center; gap: 8px; }
 .import-dialog label.inline svg { width: 17px; height: 17px; }
+/* Tasks, invoices and the other simple lists */
+.work-list { list-style: none; margin: 0; padding: 0; }
+.work-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.work-list li:last-child { border-bottom: 0; }
+.work-list li > div:first-child { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; overflow-wrap: anywhere; }
+.pager { justify-content: center; }
+.toolbar .tabs { flex-wrap: wrap; }
