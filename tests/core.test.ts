@@ -15,7 +15,8 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
-import type { Task } from "../src/lib/types";
+import { invoiceChanges, invoiceState, newInvoice, nextNumber, totalOwed } from "../src/lib/invoices";
+import type { Invoice, Task } from "../src/lib/types";
 import readXlsx from "read-excel-file/node";
 import { mappedCsv, sheetProblem, suggestMapping, tidy } from "../src/lib/sheets";
 import { buildTable, excelRows, tableText, type ChatTable } from "../src/lib/tables";
@@ -433,4 +434,30 @@ test("stock at or below its level is low; services never are", () => {
   const data = { ...emptyData(), products: [{ id: "a", name: "Cable", price: 2, stock: 3, low: 3 }, { id: "b", name: "Router", price: 90, stock: 9, low: 2 }, { id: "c", name: "Install", price: 50, stock: null, low: null }] };
   assert.deepEqual(lowStock(data).map((p) => p.id), ["a"]);
   assert.deepEqual(productsIn(data, "Services").map((p) => p.id), ["c"]);
+});
+
+test("an invoice takes stock, gives it back when cancelled or deleted, and adjusts the difference when edited", () => {
+  let data = { ...emptyData(), products: [{ id: "p", name: "Cable", price: 2, stock: 10, low: 2 }, { id: "s", name: "Visit", price: 50, stock: null, low: null }] };
+  const stock = () => data.products[0].stock;
+  const inv: Invoice = { ...newInvoice(data, "2027-01-01"), items: [{ description: "Cable", quantity: 4, price: 2, productId: "p" }, { description: "Visit", quantity: 1, price: 50, productId: "s" }] };
+  data = applyChanges(data, invoiceChanges(data, undefined, inv).changes) as typeof data;
+  assert.equal(stock(), 6);
+  const bigger = { ...inv, items: [{ ...inv.items[0], quantity: 7 }] };
+  data = applyChanges(data, invoiceChanges(data, inv, bigger).changes) as typeof data;
+  assert.equal(stock(), 3);
+  assert.equal(invoiceChanges(data, bigger, { ...inv, items: [{ ...inv.items[0], quantity: 11 }] }).short.length, 1);
+  const cancelled = { ...bigger, status: "Cancelled" as const };
+  data = applyChanges(data, invoiceChanges(data, bigger, cancelled).changes) as typeof data;
+  assert.equal(stock(), 10);
+  data = applyChanges(data, invoiceChanges(data, cancelled, undefined).changes) as typeof data;
+  assert.deepEqual([stock(), data.invoices.length], [10, 0]);
+});
+
+test("invoice numbers go up, overdue comes from the due date, and only unpaid money is owed", () => {
+  const base = newInvoice(emptyData(), "2027-01-01");
+  const item = [{ description: "x", quantity: 3, price: 0.1 }];
+  const data = { ...emptyData(), invoices: [{ ...base, id: "a", name: "INV-0007", items: item }, { ...base, id: "b", name: "INV-0002", items: item, status: "Paid" as const }] };
+  assert.equal(nextNumber(data), "INV-0008");
+  assert.equal(totalOwed(data), 0.3);
+  assert.deepEqual([invoiceState(data.invoices[0], "2027-01-15"), invoiceState(data.invoices[0], "2027-01-16"), invoiceState(data.invoices[1], "2030-01-01")], ["Unpaid", "Overdue", "Paid"]);
 });

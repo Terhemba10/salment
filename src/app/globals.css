@@ -404,3 +404,6 @@ button.due-open:focus-visible::after { outline: 2px solid var(--accent); outline
 .toolbar .tabs { flex-wrap: wrap; }
 .notice.warn { display: flex; align-items: flex-start; gap: 8px; }
 .notice.warn .lucide { flex: none; width: 18px; height: 18px; margin-top: 2px; }
+dialog fieldset.item { display: flex; flex-direction: column; gap: 8px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pair input { width: 100%; }

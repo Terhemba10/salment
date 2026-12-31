@@ -121,6 +121,9 @@ function Editor({ data, deal, owner, details }: { data: Data; deal: Deal; owner:
             Add line
           </button>
           <span className="spacer" />
+          <Link className="button" href={`/invoices?quote=${encodeURIComponent(deal.id)}`}>
+            Make invoice
+          </Link>
           <button type="button" className="primary" disabled={needed.length > 0} onClick={() => window.print()}>
             <Printer aria-hidden />
             Print or save as PDF
