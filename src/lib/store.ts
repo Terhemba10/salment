@@ -255,6 +255,9 @@ export function skipGuestRecords() {
   emit();
 }
 
+/** False once the visitor has turned the agent off: nothing may then be sent to the AI. */
+export const aiOn = () => !details?.agentOff;
+
 export function getData(): Data {
   return cache ?? emptyData();
 }

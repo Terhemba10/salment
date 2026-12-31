@@ -15,6 +15,7 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
+import { isOn, kindOn } from "../src/lib/features";
 import { searchAll } from "../src/lib/search";
 import { dueCopies, occurrence, setRepeat } from "../src/lib/repeat";
 import { groupBalance, monthlyBalance } from "../src/lib/expenses";
@@ -510,4 +511,11 @@ test("one search finds every kind of record, and needs every word", () => {
   assert.deepEqual([...kinds].sort(), ["contact", "customer", "deal", "expense", "task"]);
   assert.deepEqual(searchAll(data, "bakery lunch").map((h) => h.id), ["e"]);
   assert.deepEqual(searchAll(data, "  "), []);
+});
+
+test("features are on until hidden, and the agent switch is remembered", () => {
+  const details = parseDetails({ hidden: ["invoices", 7], agentOff: true, business: "IT" });
+  assert.deepEqual([isOn(details, "invoices"), isOn(details, "tasks"), kindOn(details, "invoice"), kindOn(details, "customer")], [false, true, false, true]);
+  assert.equal(details.agentOff, true);
+  assert.equal(parseDetails({ name: "old" }).agentOff, false);
 });

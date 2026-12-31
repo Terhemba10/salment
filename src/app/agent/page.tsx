@@ -5,7 +5,8 @@ import { Fragment, useEffect } from "react";
 import DraftEditor from "@/components/DraftEditor";
 import TableCard from "@/components/TableCard";
 import { answer, editDraft, Item, resetChat, send, useChat } from "@/lib/agent-chat";
-import { leaveGuest, useAccount } from "@/lib/store";
+import { leaveGuest, useAccount, useDetails } from "@/lib/store";
+import Link from "next/link";
 import { dayLabel, timeLabel } from "@/lib/when";
 import Composer from "./composer";
 import History from "./history";
@@ -65,11 +66,21 @@ function ProposalCard({ item }: { item: Extract<Item, { type: "proposal" }> }) {
 export default function Agent() {
   const { items, busy, waiting } = useChat();
   const { known, userId } = useAccount();
+  const details = useDetails();
   useEffect(() => {
     // The very bottom of the page, so the message bar never covers the newest message or its buttons.
     if (items.length) window.scrollTo(0, document.documentElement.scrollHeight);
   }, [items.length, busy, waiting]);
 
+  if (!details) return <p className="muted">Loading…</p>;
+  if (details.agentOff)
+    return (
+      <div className="card">
+        <p>
+          The AI agent is turned off, and nothing is sent to it. You can turn it on in <Link href="/account">Account</Link>, Features. The rest of the app works as usual.
+        </p>
+      </div>
+    );
   return (
     <div className="agent">
       <div className="head">

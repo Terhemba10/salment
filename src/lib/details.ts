@@ -8,9 +8,13 @@ export type Details = {
   email: string;
   businessPhone: string;
   target: number | null; // monthly sales target, in the chosen currency
+  business: string; // what kind of business, from first-time setup
+  hidden: string[]; // features turned off; see features.ts
+  agentOff: boolean;
+  setupDone: boolean;
 };
 
-export const emptyDetails: Details = { name: "", phone: "", businessName: "", logo: "", address: "", email: "", businessPhone: "", target: null };
+export const emptyDetails: Details = { name: "", phone: "", businessName: "", logo: "", address: "", email: "", businessPhone: "", target: null, business: "", hidden: [], agentOff: false, setupDone: false };
 export const MAX_LOGO = 150_000;
 
 export function parseDetails(raw: unknown): Details {
@@ -27,6 +31,10 @@ export function parseDetails(raw: unknown): Details {
     email: text("email", 100),
     businessPhone: text("businessPhone", 50),
     target,
+    business: text("business", 100),
+    hidden: Array.isArray(d.hidden) ? d.hidden.filter((h): h is string => typeof h === "string").slice(0, 20) : [],
+    agentOff: d.agentOff === true,
+    setupDone: d.setupDone === true,
   };
 }
 

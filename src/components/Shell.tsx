@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { useAccount } from "@/lib/store";
+import { Feature, isOn } from "@/lib/features";
+import { useAccount, useDetails } from "@/lib/store";
 import AuthScreen from "./AuthScreen";
 import CodeScreen from "./CodeScreen";
 import GuestImport from "./GuestImport";
@@ -29,6 +30,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const { known, userId, email, problem, guest, recovering, gate } = useAccount();
+  const details = useDetails();
   if (!known || gate === "checking")
     return (
       <div className="signin">
@@ -57,7 +59,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <Image src="/logo.svg" alt="" width={32} height={32} />
           Salment
         </span>
-        {PAGES.map(([href, label, Icon]) => (
+        {PAGES.filter(([href]) => (href === "/agent" ? !details?.agentOff : isOn(details, href.slice(1) as Feature))).map(([href, label, Icon]) => (
           <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setOpen(false)}>
             <Icon aria-hidden />
             {label}

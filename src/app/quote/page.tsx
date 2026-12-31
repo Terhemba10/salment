@@ -8,6 +8,7 @@ import { customerName, money, todayISO } from "@/lib/data";
 import { contactLines, Details, oldQuoteBusiness } from "@/lib/details";
 import { recipient } from "@/lib/draft";
 import { emptyLine, Line, lineTotal, MAX_LINES, missing, parseQuote, Quote, quoteTotal, usedLines, validUntil } from "@/lib/quote";
+import { isOn } from "@/lib/features";
 import { useAccount, useData, useDetails } from "@/lib/store";
 import { Data, Deal } from "@/lib/types";
 
@@ -121,9 +122,11 @@ function Editor({ data, deal, owner, details }: { data: Data; deal: Deal; owner:
             Add line
           </button>
           <span className="spacer" />
-          <Link className="button" href={`/invoices?quote=${encodeURIComponent(deal.id)}`}>
-            Make invoice
-          </Link>
+          {isOn(details, "invoices") && (
+            <Link className="button" href={`/invoices?quote=${encodeURIComponent(deal.id)}`}>
+              Make invoice
+            </Link>
+          )}
           <button type="button" className="primary" disabled={needed.length > 0} onClick={() => window.print()}>
             <Printer aria-hidden />
             Print or save as PDF

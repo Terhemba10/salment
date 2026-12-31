@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { customerName, daysBetween, isValidDate, money } from "@/lib/data";
 import { setFollowUp } from "@/lib/follow";
+import { useDetails } from "@/lib/store";
 import { Data, Deal } from "@/lib/types";
 import { Avatar } from "./Badges";
 
 function Row({ data, deal, today, open }: { data: Data; deal: Deal; today: string; open: () => void }) {
   const [moving, setMoving] = useState(false);
+  const agentOff = useDetails()?.agentOff;
   const customer = customerName(data, deal.customerId);
   const late = daysBetween(deal.followUpDate, today);
 
@@ -48,10 +50,12 @@ function Row({ data, deal, today, open }: { data: Data; deal: Deal; today: strin
           <CircleCheck aria-hidden />
           Mark done
         </button>
-        <Link className="button" href={`/draft?deal=${encodeURIComponent(deal.id)}`}>
-          <MessageSquare aria-hidden />
-          Draft message
-        </Link>
+        {!agentOff && (
+          <Link className="button" href={`/draft?deal=${encodeURIComponent(deal.id)}`}>
+            <MessageSquare aria-hidden />
+            Draft message
+          </Link>
+        )}
         <button aria-expanded={moving} onClick={() => setMoving(!moving)}>
           <CalendarClock aria-hidden />
           Move date

@@ -3,7 +3,7 @@ import { FileText, PenLine, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { findByName, isValidDate, listOf, newId, withWonDate } from "@/lib/data";
-import { commit, getData } from "@/lib/store";
+import { commit, getData, useDetails } from "@/lib/store";
 import Notes from "./Notes";
 import { Contact, Customer, Data, Deal, Kind, STAGES, STATUSES } from "@/lib/types";
 
@@ -13,6 +13,7 @@ export type Editing = { kind: Kind; id?: string } | null;
 export default function RecordForm({ data, editing, onClose }: { data: Data; editing: Editing; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
+  const agentOff = useDetails()?.agentOff;
   const [picked, setPicked] = useState(""); // the stage chosen in the open form, once changed
   useEffect(() => {
     if (editing && !ref.current?.open) ref.current?.showModal();
@@ -152,10 +153,12 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
         )}
         {kind === "deal" && id && (
           <div className="row">
-            <Link className="button" href={`/draft?deal=${encodeURIComponent(id)}`}>
-              <PenLine aria-hidden />
-              Draft message
-            </Link>
+            {!agentOff && (
+              <Link className="button" href={`/draft?deal=${encodeURIComponent(id)}`}>
+                <PenLine aria-hidden />
+                Draft message
+              </Link>
+            )}
             <Link className="button" href={`/quote?deal=${encodeURIComponent(id)}`}>
               <FileText aria-hidden />
               Make quote

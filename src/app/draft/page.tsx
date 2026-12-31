@@ -6,16 +6,25 @@ import { Suspense, useState } from "react";
 import DraftEditor from "@/components/DraftEditor";
 import Empty from "@/components/Empty";
 import { Channel, CHANNELS, Draft, draftRequest, requestDraft } from "@/lib/draft";
-import { useData } from "@/lib/store";
+import { useData, useDetails } from "@/lib/store";
 
 function DraftMessage() {
   const id = useSearchParams().get("deal") ?? "";
   const data = useData();
+  const details = useDetails();
   const [channel, setChannel] = useState<Channel>("WhatsApp");
   const [result, setResult] = useState<{ channel: Channel; draft: Draft } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data || !details) return <p className="muted">Loading…</p>;
+  if (details.agentOff)
+    return (
+      <div className="card">
+        <p>
+          The AI is turned off, so messages cannot be drafted. You can turn it on in <Link href="/account">Account</Link>, Features.
+        </p>
+      </div>
+    );
   const deal = data.deals.find((d) => d.id === id);
   if (!deal)
     return (

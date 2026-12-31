@@ -10,11 +10,13 @@ import { pageOf } from "@/lib/paging";
 import { reportCsv } from "@/lib/csv";
 import { customerName, money, shortDate, todayISO } from "@/lib/data";
 import { calendarPeriod, customPeriod, MONTH_NAMES, monthLabel, Period, reportYears, salesReport, targetProgress } from "@/lib/report";
+import { isOn } from "@/lib/features";
 import { useData, useDetails } from "@/lib/store";
 
 export default function Reports() {
   const data = useData();
-  const target = useDetails()?.target;
+  const details = useDetails();
+  const target = details?.target;
   const today = todayISO();
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [choice, setChoice] = useState<Period | "custom">("year");
@@ -232,7 +234,7 @@ export default function Reports() {
           )}
         </>
       )}
-      {chosen && <BalanceCard data={data} range={chosen.range} />}
+      {chosen && isOn(details, "expenses") && <BalanceCard data={data} range={chosen.range} />}
       <RecordForm data={data} editing={editing} onClose={() => setEditing(null)} />
     </>
   );

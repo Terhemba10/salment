@@ -9,7 +9,8 @@ import { tasksIn } from "@/lib/tasks";
 import { customerName, dueTodayDeals, isValidDate, overdueDeals, shortDate, todayISO, upcomingDeals } from "@/lib/data";
 import { setFollowUp as save } from "@/lib/follow";
 import { PAGE_SIZE } from "@/lib/paging";
-import { useData } from "@/lib/store";
+import { isOn } from "@/lib/features";
+import { useData, useDetails } from "@/lib/store";
 import { Data, Deal } from "@/lib/types";
 
 function FollowUp({ data, deal, open }: { data: Data; deal: Deal; open: () => void }) {
@@ -48,6 +49,7 @@ function FollowUp({ data, deal, open }: { data: Data; deal: Deal; open: () => vo
 
 export default function Today() {
   const data = useData();
+  const details = useDetails();
   const [editing, setEditing] = useState<Editing>(null);
   const [task, setTask] = useState<{ id?: string } | null>(null);
   const [shown, setShown] = useState<Record<string, number>>({});
@@ -64,12 +66,14 @@ export default function Today() {
       <div className="head">
         <h1>Today</h1>
       </div>
+      {isOn(details, "tasks") && (
       <section className="card">
         <h2>Tasks due ({tasks.length})</h2>
         {tasks.length === 0 ? <Empty icon={CircleCheck}>No tasks are overdue or due today.</Empty> : <TaskList data={data} tasks={tasks.slice(0, shown.Tasks ?? PAGE_SIZE)} open={(id) => setTask({ id })} />}
         {tasks.length > (shown.Tasks ?? PAGE_SIZE) && <button onClick={() => setShown({ ...shown, Tasks: tasks.length })}>Show all {tasks.length}</button>}
       </section>
-      {groups.map(({ title, deals, empty, icon }) => (
+      )}
+      {(isOn(details, "deals") ? groups : []).map(({ title, deals, empty, icon }) => (
         <section key={title} className="card">
           <h2 className={title === "Overdue" && deals.length ? "overdue" : undefined}>
             {title} ({deals.length})

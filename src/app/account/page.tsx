@@ -2,6 +2,7 @@
 import { useState } from "react";
 import BusinessSettings from "@/components/BusinessSettings";
 import DataSettings from "@/components/DataSettings";
+import FeatureSettings from "@/components/FeatureSettings";
 import ProfileSettings from "@/components/ProfileSettings";
 import SecuritySettings from "@/components/SecuritySettings";
 import { useAccount, useData, useDetails } from "@/lib/store";
@@ -11,7 +12,7 @@ export default function AccountPage() {
   const data = useData();
   const details = useDetails();
   const [tab, setTab] = useState("Profile");
-  const tabs = ["Profile", "Business", ...(userId ? ["Security"] : []), "Data"];
+  const tabs = ["Profile", "Business", "Features", ...(userId ? ["Security"] : []), "Data"];
   const shown = tabs.includes(tab) ? tab : "Profile";
   return (
     <>
@@ -33,6 +34,8 @@ export default function AccountPage() {
         <ProfileSettings details={details} />
       ) : shown === "Business" ? (
         <BusinessSettings data={data} details={details} />
+      ) : shown === "Features" ? (
+        <FeatureSettings details={details} />
       ) : (
         <DataSettings data={data} details={details} />
       )}

@@ -7,7 +7,7 @@ import { fingerprint, Proposal, runTool } from "./agent-tools";
 import { todayISO } from "./data";
 import { Channel, Draft, draftRequest, requestDraft } from "./draft";
 import type { ChatTable } from "./tables";
-import { commit, getData, onUserChange, ready } from "./store";
+import { aiOn, commit, getData, onUserChange, ready } from "./store";
 import { supabase } from "./supabase";
 import { MAX_MESSAGE_LENGTH } from "./types";
 
@@ -225,6 +225,7 @@ export async function send(text: string, file?: Attachment): Promise<boolean> {
   let useBackup = false;
   try {
     for (let step = 0; step < 6; step++) {
+      if (!aiOn()) throw new Error("The agent is turned off, so nothing was sent.");
       trim();
       const began = Date.now();
       const res = await fetch("/api/chat", {

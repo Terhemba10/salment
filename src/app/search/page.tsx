@@ -10,7 +10,8 @@ import RecordForm from "@/components/RecordForm";
 import TaskForm from "@/components/TaskForm";
 import { pageOf } from "@/lib/paging";
 import { Hit, searchAll } from "@/lib/search";
-import { useData } from "@/lib/store";
+import { kindOn } from "@/lib/features";
+import { useData, useDetails } from "@/lib/store";
 import { AnyKind, Data } from "@/lib/types";
 
 const LABELS: Record<AnyKind, string> = { customer: "Customer", contact: "Contact", deal: "Deal", task: "Task", invoice: "Invoice", expense: "Expense", product: "Product" };
@@ -28,11 +29,12 @@ function Open({ data, hit, onClose }: { data: Data; hit: Hit; onClose: () => voi
 
 export default function SearchPage() {
   const data = useData();
+  const details = useDetails();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Hit | null>(null);
   if (!data) return <p className="muted">Loading…</p>;
-  const found = searchAll(data, query);
+  const found = searchAll(data, query).filter((h) => kindOn(details, h.kind));
   const shown = pageOf(found, page);
   return (
     <>

@@ -4,12 +4,18 @@ import Link from "next/link";
 import { useState } from "react";
 import DueList from "@/components/DueList";
 import RecordForm, { Editing } from "@/components/RecordForm";
+import SetupCard from "@/components/SetupCard";
+import { isOn } from "@/lib/features";
+import { lowStock } from "@/lib/products";
+import { money as cashOf } from "@/lib/data";
+import { totalOwed } from "@/lib/invoices";
 import Empty from "@/components/Empty";
 import { dueTodayDeals, greeting, isOpen, money, overdueDeals, pipeline, summaryLines, todayISO } from "@/lib/data";
-import { useData } from "@/lib/store";
+import { useData, useDetails } from "@/lib/store";
 
 export default function Dashboard() {
   const data = useData();
+  const details = useDetails();
   const [editing, setEditing] = useState<Editing>(null);
   if (!data) return <p className="muted">Loading…</p>;
   const overdue = overdueDeals(data);
@@ -22,6 +28,9 @@ export default function Dashboard() {
   const lines = summaryLines(data, today);
   const stages = pipeline(data);
   const largest = Math.max(1, ...stages.map((s) => s.total));
+  const deals = isOn(details, "deals");
+  const low = isOn(details, "products") ? lowStock(data).length : 0;
+  const owed = isOn(details, "invoices") ? totalOwed(data) : 0;
 
   return (
     <>
@@ -31,11 +40,19 @@ export default function Dashboard() {
           <p className="muted today">{now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
         </div>
       </div>
+      <SetupCard />
+      {(low > 0 || owed > 0) && (
+        <p className="notice">
+          {owed > 0 && <Link href="/invoices">{cashOf(owed, data.currency)} is still owed to you.</Link>} {low > 0 && <Link href="/products">{low} {low === 1 ? "product is" : "products are"} low on stock.</Link>}
+        </p>
+      )}
       {hasExamples && (
         <p className="notice">
           Records named “Example” are made up. Clear them on the <Link href="/account">Account page</Link> when you want to add your own.
         </p>
       )}
+      {deals && (
+      <>
       <div className="overview">
         <div className="stats">
           {[
@@ -87,6 +104,8 @@ export default function Dashboard() {
           <DueList data={data} deals={due.slice(0, 5)} today={today} open={(id) => setEditing({ kind: "deal", id })} />
         )}
       </section>
+      </>
+      )}
       <RecordForm data={data} editing={editing} onClose={() => setEditing(null)} />
     </>
   );
