@@ -8,6 +8,7 @@ import TaskList from "@/components/TaskList";
 import { tasksIn } from "@/lib/tasks";
 import { customerName, dueTodayDeals, isValidDate, overdueDeals, shortDate, todayISO, upcomingDeals } from "@/lib/data";
 import { setFollowUp as save } from "@/lib/follow";
+import { PAGE_SIZE } from "@/lib/paging";
 import { useData } from "@/lib/store";
 import { Data, Deal } from "@/lib/types";
 
@@ -49,6 +50,7 @@ export default function Today() {
   const data = useData();
   const [editing, setEditing] = useState<Editing>(null);
   const [task, setTask] = useState<{ id?: string } | null>(null);
+  const [shown, setShown] = useState<Record<string, number>>({});
   if (!data) return <p className="muted">Loading…</p>;
   const today = todayISO();
   const tasks = [...tasksIn(data, "Overdue", today), ...tasksIn(data, "Today", today)];
@@ -64,7 +66,8 @@ export default function Today() {
       </div>
       <section className="card">
         <h2>Tasks due ({tasks.length})</h2>
-        {tasks.length === 0 ? <Empty icon={CircleCheck}>No tasks are overdue or due today.</Empty> : <TaskList data={data} tasks={tasks} open={(id) => setTask({ id })} />}
+        {tasks.length === 0 ? <Empty icon={CircleCheck}>No tasks are overdue or due today.</Empty> : <TaskList data={data} tasks={tasks.slice(0, shown.Tasks ?? PAGE_SIZE)} open={(id) => setTask({ id })} />}
+        {tasks.length > (shown.Tasks ?? PAGE_SIZE) && <button onClick={() => setShown({ ...shown, Tasks: tasks.length })}>Show all {tasks.length}</button>}
       </section>
       {groups.map(({ title, deals, empty, icon }) => (
         <section key={title} className="card">
@@ -75,11 +78,12 @@ export default function Today() {
             <Empty icon={icon}>{empty}</Empty>
           ) : (
             <ul className="list">
-              {deals.map((d) => (
+              {deals.slice(0, shown[title] ?? PAGE_SIZE).map((d) => (
                 <FollowUp key={d.id} data={data} deal={d} open={() => setEditing({ kind: "deal", id: d.id })} />
               ))}
             </ul>
           )}
+          {deals.length > (shown[title] ?? PAGE_SIZE) && <button onClick={() => setShown({ ...shown, [title]: deals.length })}>Show all {deals.length}</button>}
         </section>
       ))}
       <RecordForm data={data} editing={editing} onClose={() => setEditing(null)} />

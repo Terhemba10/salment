@@ -7,7 +7,10 @@ import { contactNames, customerName, money, pipeline, todayISO, isOpen, shortDat
 import { commit } from "@/lib/store";
 import { Data, Deal, Stage, STAGES } from "@/lib/types";
 
+const COLUMN_PAGE = 10;
+
 function Board({ data, ids, edit }: { data: Data; ids: Set<string>; edit: (id: string) => void }) {
+  const [more, setMore] = useState<Record<string, number>>({});
   const today = todayISO();
   const move = (deal: Deal, stage: Stage) => commit([{ op: "save", kind: "deal", record: withWonDate(deal, { ...deal, stage }) }]);
   return (
@@ -22,6 +25,7 @@ function Board({ data, ids, edit }: { data: Data; ids: Set<string>; edit: (id: s
           </p>
           {data.deals
             .filter((d) => d.stage === stage && ids.has(d.id))
+            .slice(0, more[stage] ?? COLUMN_PAGE)
             .map((d) => (
               <article key={d.id} className="card deal">
                 <button className="link" onClick={() => edit(d.id)}>
@@ -37,6 +41,9 @@ function Board({ data, ids, edit }: { data: Data; ids: Set<string>; edit: (id: s
                 </select>
               </article>
             ))}
+          {data.deals.filter((d) => d.stage === stage && ids.has(d.id)).length > (more[stage] ?? COLUMN_PAGE) && (
+            <button onClick={() => setMore({ ...more, [stage]: (more[stage] ?? COLUMN_PAGE) + COLUMN_PAGE })}>Show more</button>
+          )}
         </section>
       ))}
     </div>
@@ -49,6 +56,7 @@ export default function Deals() {
     <RecordPage
       kind="deal"
       title="Deals"
+      filter={{ label: "Stage", options: () => STAGES, match: (data, id, value) => data.deals.find((d) => d.id === id)?.stage === value }}
       extra={
         <div className="tabs" role="group" aria-label="View">
           {(["table", "board"] as const).map((v) => (

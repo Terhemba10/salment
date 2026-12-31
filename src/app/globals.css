@@ -408,3 +408,4 @@ dialog fieldset.item { display: flex; flex-direction: column; gap: 8px; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pair input { width: 100%; }
 tr.total td { font-weight: 700; border-top: 2px solid var(--line); }
+.search.wide { max-width: 560px; flex: none; }

@@ -1,5 +1,5 @@
 "use client";
-import { Building2, CalendarCheck, Handshake, LayoutDashboard, Menu, MessageSquare, Users, CircleUserRound, ChartColumn, ListTodo, Package, FileText, Receipt } from "lucide-react";
+import { Building2, CalendarCheck, Handshake, LayoutDashboard, Menu, MessageSquare, Users, CircleUserRound, ChartColumn, ListTodo, Package, FileText, Receipt, Search } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,6 +12,7 @@ import ThemeSwitch from "./ThemeSwitch";
 
 const PAGES = [
   ["/", "Dashboard", LayoutDashboard],
+  ["/search", "Search", Search],
   ["/today", "Today", CalendarCheck],
   ["/tasks", "Tasks", ListTodo],
   ["/deals", "Deals", Handshake],

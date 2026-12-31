@@ -8,6 +8,11 @@ export default function Contacts() {
     <RecordPage
       kind="contact"
       title="Contacts"
+      filter={{
+        label: "Customer",
+        options: (data) => [...new Set(data.customers.map((c) => c.name))].sort(),
+        match: (data, id, value) => !!data.contacts.find((c) => c.id === id)?.customerIds.some((c) => customerName(data, c) === value),
+      }}
       columns={(data) => {
         const of = (id: string) => data.contacts.find((c) => c.id === id)!;
         return [

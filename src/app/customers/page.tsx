@@ -1,12 +1,14 @@
 "use client";
 import RecordPage from "@/components/RecordPage";
 import { customerTotal, money } from "@/lib/data";
+import { STATUSES } from "@/lib/types";
 
 export default function Customers() {
   return (
     <RecordPage
       kind="customer"
       title="Customers"
+      filter={{ label: "Status", options: () => STATUSES, match: (data, id, value) => data.customers.find((x) => x.id === id)?.status === value }}
       columns={(data) => {
         const of = (id: string) => data.customers.find((c) => c.id === id)!;
         return [

@@ -15,6 +15,7 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
+import { searchAll } from "../src/lib/search";
 import { dueCopies, occurrence, setRepeat } from "../src/lib/repeat";
 import { groupBalance, monthlyBalance } from "../src/lib/expenses";
 import { invoiceChanges, invoiceState, newInvoice, nextNumber, totalOwed } from "../src/lib/invoices";
@@ -501,4 +502,12 @@ test("pausing stops copies, and resuming skips the ones missed", () => {
   assert.deepEqual(dueCopies({ ...emptyData(), tasks: [{ ...aTask("t", "2027-01-01"), repeat: paused }] }, "2027-03-01"), []);
   assert.equal(setRepeat(paused, "weekly", "2027-01-01", false, "2027-03-01")!.made, 8);
   assert.equal(setRepeat(made, "", "2027-01-01", false), undefined);
+});
+
+test("one search finds every kind of record, and needs every word", () => {
+  const data = { ...exampleData(), tasks: [aTask("Call the bakery", "")], expenses: [{ id: "e", name: "Bakery lunch", date: "2027-01-01", amount: 5, category: "Travel", note: "Bakery lunch" }] };
+  const kinds = new Set(searchAll(data, "bakery").map((h) => h.kind));
+  assert.deepEqual([...kinds].sort(), ["contact", "customer", "deal", "expense", "task"]);
+  assert.deepEqual(searchAll(data, "bakery lunch").map((h) => h.id), ["e"]);
+  assert.deepEqual(searchAll(data, "  "), []);
 });

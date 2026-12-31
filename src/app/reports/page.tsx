@@ -5,6 +5,8 @@ import { Named } from "@/components/Badges";
 import BalanceCard from "@/components/Balance";
 import Empty from "@/components/Empty";
 import RecordForm, { Editing } from "@/components/RecordForm";
+import Pager from "@/components/Pager";
+import { pageOf } from "@/lib/paging";
 import { reportCsv } from "@/lib/csv";
 import { customerName, money, shortDate, todayISO } from "@/lib/data";
 import { calendarPeriod, customPeriod, MONTH_NAMES, monthLabel, Period, reportYears, salesReport, targetProgress } from "@/lib/report";
@@ -19,6 +21,7 @@ export default function Reports() {
   const [from, setFrom] = useState(`${today.slice(0, 4)}-01-01`);
   const [to, setTo] = useState(today);
   const [editing, setEditing] = useState<Editing>(null);
+  const [page, setPage] = useState(0);
   if (!data) return <p className="muted">Loading…</p>;
 
   const chosen = choice === "custom" ? customPeriod(from, to) : calendarPeriod(year, choice);
@@ -205,7 +208,7 @@ export default function Reports() {
                     </tr>
                   </thead>
                   <tbody>
-                    {report.deals.map((d) => (
+                    {pageOf(report.deals, page).rows.map((d) => (
                       <tr key={d.id}>
                         <td data-label="Deal">
                           <button className="link name" onClick={() => setEditing({ kind: "deal", id: d.id })}>
@@ -223,6 +226,7 @@ export default function Reports() {
                     ))}
                   </tbody>
                 </table>
+                <Pager {...pageOf(report.deals, page)} go={setPage} />
               </section>
             </>
           )}
