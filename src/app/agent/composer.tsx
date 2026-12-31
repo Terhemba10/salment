@@ -434,7 +434,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
           {text.length >= MAX_MESSAGE_LENGTH && " — that is the longest message allowed"}
         </span>
       )}
-      <p className="muted count ai-line">Free AI: Google may use what you send to improve its products. Don’t send sensitive information.</p>
+      <p className="muted count ai-line">Free AI: Google may use what you send to improve its products. Don’t send sensitive information. Voice typing may send your audio to your browser’s speech service.</p>
     </form>
     </>
   );
