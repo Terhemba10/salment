@@ -15,6 +15,7 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
+import { failureReason, OFFLINE, offlineNotice, refusal } from "../src/lib/write-rules";
 import { customerDeleteWarning, retireNumbers } from "../src/lib/data";
 import { numberProblem } from "../src/lib/invoices";
 import { phoneError } from "../src/lib/phone";
@@ -630,4 +631,21 @@ test("phone fields take only digits, spaces, +, - and brackets", () => {
   assert.ok("result" in added && String(added.result.error).includes("digits"));
   const plan = planImport(emptyData(), "contact", "name,phone\nA,123\nB,abc");
   assert.deepEqual([plan.changes.length, plan.skipped.length], [1, 1]);
+});
+
+test("offline, a guest can change records and an account cannot", () => {
+  const data = exampleData();
+  const state = { loaded: true, offline: true, extras: true };
+  assert.equal(refusal({ ...state, userId: "" }, data), "");
+  assert.equal(refusal({ ...state, userId: "anna" }, data), OFFLINE);
+  assert.equal(refusal({ ...state, userId: "anna", offline: false }, data), "");
+  assert.ok(offlineNotice("").includes("add, edit and delete") && offlineNotice("anna") === OFFLINE);
+});
+
+test("a refused change says why", () => {
+  assert.ok(refusal({ loaded: false, userId: "", offline: false, extras: true }, emptyData()).includes("not loaded"));
+  const task = { ...emptyData(), tasks: [{ id: "t", name: "x", note: "", dueDate: "", done: false, customerId: "", dealId: "" }] };
+  assert.ok(refusal({ loaded: true, userId: "anna", offline: false, extras: false }, task).includes("database needs an update"));
+  assert.ok(failureReason({ code: "23514" }).includes("too large"));
+  assert.ok(failureReason(new TypeError("fetch failed")).includes("connection"));
 });

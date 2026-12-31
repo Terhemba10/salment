@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Feature, isOn } from "@/lib/features";
-import { OFFLINE, useAccount, useDetails } from "@/lib/store";
+import { useAccount, useDetails } from "@/lib/store";
+import { offlineNotice } from "@/lib/write-rules";
 import AuthScreen from "./AuthScreen";
 import CodeScreen from "./CodeScreen";
 import GuestImport from "./GuestImport";
@@ -90,7 +91,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <main>
         {offline && (
           <p className="notice offline no-print" role="status">
-            {OFFLINE}
+            {offlineNotice(userId)}
           </p>
         )}
         {problem && (

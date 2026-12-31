@@ -3,10 +3,10 @@ import { FileText, PenLine, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { customerDeleteWarning, findByName, isValidDate, listOf, newId, withWonDate } from "@/lib/data";
-import { commit, getData, useDetails } from "@/lib/store";
+import { getData, saveChanges, useDetails } from "@/lib/store";
 import { phoneError } from "@/lib/phone";
 import Notes from "./Notes";
-import { Contact, Customer, Data, Deal, Kind, STAGES, STATUSES } from "@/lib/types";
+import { Change, Contact, Customer, Data, Deal, Kind, STAGES, STATUSES } from "@/lib/types";
 
 export type Editing = { kind: Kind; id?: string } | null;
 
@@ -16,6 +16,10 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
   const [error, setError] = useState("");
   const agentOff = useDetails()?.agentOff;
   const [picked, setPicked] = useState(""); // the stage chosen in the open form, once changed
+  const [saving, setSaving] = useState(false);
+  const [kept, setKept] = useState<Partial<Customer & Contact & Deal>>(); // the record as it was when saving began
+  const opening = useRef(0); // moves on when the form is closed, so a late answer is not shown on another
+  useEffect(() => () => void opening.current++, []);
   useEffect(() => {
     if (editing && !ref.current?.open) ref.current?.showModal();
     if (!editing) ref.current?.close();
@@ -23,13 +27,33 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
 
   if (!editing) return <dialog ref={ref} />;
   const { kind, id } = editing;
-  const old = id ? (listOf(data, kind).find((r) => r.id === id) as Partial<Customer & Contact & Deal>) : undefined;
+  // While a delete is on its way the record is missing from the data, yet may come back.
+  const old = id ? ((listOf(data, kind).find((r) => r.id === id) as Partial<Customer & Contact & Deal> | undefined) ?? kept) : undefined;
   const stage = picked || (old?.stage ?? "New enquiry");
   const close = () => {
+    opening.current++;
     setError("");
     setPicked("");
+    setSaving(false);
+    setKept(undefined);
     onClose();
   };
+
+  /** Closes the form once the changes are saved. If they are refused it stays, as typed, and says why. */
+  async function attempt(changes: Change[]) {
+    const at = opening.current;
+    setKept(old);
+    setError("");
+    setSaving(true);
+    const problem = await saveChanges(changes);
+    if (at !== opening.current) {
+      if (problem) alert(problem);
+      return;
+    }
+    setSaving(false);
+    if (problem) setError(problem);
+    else close();
+  }
 
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -41,11 +65,11 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
     if (findByName(listOf(getData(), kind), name).some((r) => r.id !== id)) return setError(`A ${kind} with that name already exists.`);
     const base = { id: id ?? newId(), name };
     if (kind === "customer") {
-      commit([{ op: "save", kind, record: { ...base, status: get("status") as Customer["status"], industry: get("industry"), notes: getData().customers.find((c) => c.id === id)?.notes } }]);
+      void attempt([{ op: "save", kind, record: { ...base, status: get("status") as Customer["status"], industry: get("industry"), notes: getData().customers.find((c) => c.id === id)?.notes } }]);
     } else if (kind === "contact") {
       const wrong = phoneError(get("phone"));
       if (wrong) return setError(wrong);
-      commit([{ op: "save", kind, record: { ...base, email: get("email"), phone: get("phone"), jobTitle: get("jobTitle"), customerIds: all("customerIds") } }]);
+      void attempt([{ op: "save", kind, record: { ...base, email: get("email"), phone: get("phone"), jobTitle: get("jobTitle"), customerIds: all("customerIds") } }]);
     } else {
       const value = get("value") === "" ? null : Number(get("value"));
       const followUpDate = get("followUpDate");
@@ -54,15 +78,13 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
       const wonDate = get("wonDate");
       if (wonDate && !isValidDate(wonDate)) return setError("Enter a real date won.");
       const record: Deal = { ...base, stage: get("stage") as Deal["stage"], value, followUpDate, nextStep: get("nextStep"), customerId: get("customerId"), contactIds: all("contactIds"), wonDate };
-      commit([{ op: "save", kind, record: withWonDate(getData().deals.find((d) => d.id === id), record) }]);
+      void attempt([{ op: "save", kind, record: withWonDate(getData().deals.find((d) => d.id === id), record) }]);
     }
-    close();
   }
 
   function remove() {
     if (id && confirm(kind === "customer" ? customerDeleteWarning(getData(), id) : `Delete "${old?.name}"? This cannot be undone.`)) {
-      commit([{ op: "delete", kind, id }]);
-      close();
+      void attempt([{ op: "delete", kind, id }]);
     }
   }
 
@@ -171,7 +193,7 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
           {id && (
-            <button type="button" className="danger" onClick={remove}>
+            <button type="button" className="danger" onClick={remove} disabled={saving}>
               <Trash2 aria-hidden />
               Delete
             </button>
@@ -180,7 +202,9 @@ export default function RecordForm({ data, editing, onClose }: { data: Data; edi
           <button type="button" onClick={close}>
             Cancel
           </button>
-          <button className="primary">Save</button>
+          <button className="primary" disabled={saving}>
+            {saving ? "Saving…" : "Save"}
+          </button>
         </div>
       </form>
       {kind === "customer" && old && <Notes key={id} customer={old as Customer} />}

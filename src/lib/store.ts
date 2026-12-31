@@ -10,6 +10,7 @@ import { exampleData } from "./examples";
 import { codeOwed } from "./mfa";
 import { readCopy, removeCopies, saveCopy } from "./offline";
 import { supabase } from "./supabase";
+import { failureReason, OFFLINE, readOnly, refusal } from "./write-rules";
 import { Change, Data, EXTRA_KINDS } from "./types";
 
 const KEY = "salment:v1";
@@ -22,8 +23,9 @@ const unknown: Account = { known: false, userId: "", email: "", problem: "", gue
 const GUEST = "salment:guest"; // set when a visitor chooses to try Salment without an account
 const SESSION = "sb-xkfcwdczdgzipysoawht-auth-token"; // where the sign-in library keeps the session
 
-export const OFFLINE = "You’re offline. You can look at your records, but not change them.";
 const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+/** True for an account without internet: its records can then only be looked at. */
+const blocked = () => readOnly(account.userId, account.offline || offline());
 
 /** Shows this account's kept copy, to look at only. False if there is none. */
 function showCopy() {
@@ -146,7 +148,7 @@ async function pull() {
 
 /** Creates the copies of repeating tasks and invoices that have become due. */
 function catchUp() {
-  if (!cache || account.offline || (account.userId && !account.extras)) return;
+  if (!cache || blocked() || (account.userId && !account.extras)) return;
   const changes = dueCopies(cache);
   if (changes.length) commit(changes);
 }
@@ -353,7 +355,7 @@ async function push(before: Data, after: Data, extras: boolean) {
 export async function saveDetails(next: Details): Promise<"account" | "browser" | "failed"> {
   const owner = account.userId;
   const before = details;
-  if (account.offline) {
+  if (blocked()) {
     details = before;
     alert(OFFLINE);
     return "failed";
@@ -389,22 +391,13 @@ export function saved(): Promise<boolean> {
   return queue.then(() => failures === before);
 }
 
-/** False if nothing was changed. */
-export function setData(wanted: Data): boolean {
-  if (!cache) {
-    alert("Your records have not loaded yet, so nothing was changed.");
-    return false;
-  }
-  const before = cache;
+/** Makes a change. `refused` says at once why it was not made; `done` why an account did not take it. */
+function write(wanted: Data): { refused: string; done: Promise<string> } {
+  const refused = refusal({ loaded: !!cache, userId: account.userId, offline: account.offline || offline(), extras: account.extras }, wanted);
+  if (refused) return { refused, done: Promise.resolve(refused) };
+  const before = cache!;
   const next = retireNumbers(before, wanted);
-  if (account.offline || offline()) {
-    alert(OFFLINE);
-    return false;
-  }
-  if (account.userId && !account.extras && EXTRA_KINDS.some((k) => next[`${k}s`].length)) {
-    alert("Your account cannot save this yet: the database needs an update. Nothing was changed.");
-    return false;
-  }
+  let done = Promise.resolve("");
   cache = next;
   if (!account.userId) {
     try {
@@ -413,24 +406,43 @@ export function setData(wanted: Data): boolean {
       alert("Your browser would not save this change. Storage may be full or blocked, so it will be lost when you close the page.");
     }
   } else {
-    writes++;
+    const at = ++writes;
     const mine = generation;
     const extras = account.extras;
-    queue = queue
+    done = queue
       .then(async () => {
-        if (mine !== generation) return;
+        if (mine !== generation) return "";
         await push(before, next, extras);
         if (mine === generation && details) saveCopy(localStorage, account.userId, next, details);
+        return "";
       })
-      .catch(() => {
+      .catch(async (error) => {
         failures++;
-        alert("That change could not be saved to your account. Your saved records will be shown again.");
+        // Take the change back off the screen, unless something newer has been done since.
+        if (mine === generation && writes === at) cache = before;
         writes++;
-        return pull();
+        emit();
+        await pull();
+        return failureReason(error);
       });
+    queue = done;
   }
   emit();
-  return true;
+  return { refused: "", done };
+}
+
+/** False if nothing was changed. Says why in a message box. */
+export function setData(next: Data): boolean {
+  const { refused, done } = write(next);
+  if (refused) alert(refused);
+  else void done.then((problem) => problem && alert(problem));
+  return !refused;
+}
+
+/** For a form that shows the problem itself: "" once saved, else why it was not. */
+export function saveChanges(changes: Change[]): Promise<string> {
+  const { refused, done } = write(applyChanges(getData(), changes));
+  return refused ? Promise.resolve(refused) : done;
 }
 
 export const commit = (changes: Change[]) => setData(applyChanges(getData(), changes));
