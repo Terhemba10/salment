@@ -7,7 +7,7 @@ import { addDays, applyChanges, greeting, initials, shortDate, summaryLines, day
 import { exampleData } from "../src/lib/examples";
 import { MAX_NOTES, MAX_RECORD_BYTES, notesOf, withNote } from "../src/lib/notes";
 import { draftRequest, mailtoUrl, parseDraftRequest, splitDraft, whatsappUrl } from "../src/lib/draft";
-import { emptyLine, lineTotal, missing, quoteTotal, validUntil, type Quote } from "../src/lib/quote";
+import { dealLine, emptyLine, lineTotal, missing, quoteTotal, validUntil, type Quote } from "../src/lib/quote";
 import { calendarPeriod, customPeriod, salesReport, targetProgress, type Period } from "../src/lib/report";
 import { contactLines, hasDetails, parseDetails } from "../src/lib/details";
 import { strFromU8, unzipSync } from "fflate";
@@ -15,6 +15,7 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
+import { moneyReceived } from "../src/lib/report";
 import { answerQuestion, questionsFor } from "../src/lib/quick";
 import { DECLARATIONS } from "../src/lib/declarations";
 import { readCopy, removeCopies, saveCopy } from "../src/lib/offline";
@@ -565,4 +566,27 @@ test("the one-tap questions are answered from the records, and only for features
   assert.deepEqual(answerQuestion(data, null, "stock").lines, ["Cable: 1 left"]);
   assert.ok(answerQuestion(data, null, "today").lines.some((l) => l.startsWith("Follow up:")));
   assert.equal(answerQuestion(emptyData(), null, "sold").summary, "No sales yet this month.");
+});
+
+test("the stock warning says only what is missing", () => {
+  const data = { ...emptyData(), products: [{ id: "p", name: "Cable", price: 2, stock: 5, low: 0 }] };
+  const invoice = (quantity: number) => ({ ...newInvoice(data, "2027-01-01"), items: [{ description: "Cable", quantity, price: 2, productId: "p" }] });
+  assert.deepEqual(invoiceChanges(data, undefined, invoice(6)).short, ["Cable: 5 in stock, 1 more needed"]);
+  assert.deepEqual(invoiceChanges(data, undefined, invoice(5)).short, []);
+  // Already short: only what this change adds is counted.
+  const short = { ...data, products: [{ ...data.products[0], stock: -2 }] };
+  assert.deepEqual(invoiceChanges(short, undefined, invoice(1)).short, ["Cable: -2 in stock, 1 more needed"]);
+});
+
+test("a new quote starts with the deal on line 1", () => {
+  assert.deepEqual(dealLine({ name: "Wi-Fi upgrade", value: 1200.5 }), { description: "Wi-Fi upgrade", quantity: "1", price: "1200.5" });
+  assert.equal(dealLine({ name: "x", value: null }).price, "");
+});
+
+test("money received comes from paid invoices by date paid, apart from sales", () => {
+  const paid = (id: string, status: "Paid" | "Unpaid" | "Cancelled", paidDate: string | undefined, price: number) => ({ ...newInvoice(emptyData(), "2026-11-20"), id, status, paidDate, items: [{ description: "x", quantity: 1, price }] });
+  const data = { ...emptyData(), invoices: [paid("a", "Paid", "2026-12-01", 100), paid("b", "Paid", "2026-12-31", 50.5), paid("c", "Paid", "2027-01-01", 7), paid("d", "Unpaid", undefined, 9), paid("e", "Cancelled", "2026-12-05", 11)] };
+  assert.deepEqual(moneyReceived(data, calendarPeriod(2026, "m12").range), { total: 150.5, count: 2 });
+  const answer = runTool(data, "sales_report", { year: 2026, month: 12 }, "2026-12-31");
+  assert.ok("result" in answer && answer.result.money_received === "$150.50" && answer.result.total_sales === "$0.00");
 });

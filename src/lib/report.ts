@@ -1,6 +1,7 @@
 // The sales report. The Reports page and the agent both use this, so they always agree.
 // "Sales" means the value of Won deals, counted by the date won.
 import { addDays, isValidDate } from "./data";
+import { invoiceTotal } from "./invoices";
 import { Data, Deal } from "./types";
 
 export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -49,6 +50,12 @@ const within = (data: Data, { from, to }: Range) =>
     .sort((a, b) => a.wonDate!.localeCompare(b.wonDate!));
 const sum = (deals: Deal[]) => Math.round(deals.reduce((s, d) => s + (d.value ?? 0), 0) * 100) / 100;
 
+/** Money from paid invoices, counted by the date paid. Not part of sales, which are won deals. */
+export function moneyReceived(data: Data, { from, to }: Range) {
+  const paid = data.invoices.filter((i) => i.status === "Paid" && !!i.paidDate && i.paidDate >= from && i.paidDate <= to);
+  return { total: Math.round(paid.reduce((s, i) => s + invoiceTotal(i), 0) * 100) / 100, count: paid.length };
+}
+
 export type MonthSales = { key: string; total: number; count: number }; // key is YYYY-MM
 
 export function salesReport(data: Data, range: Range, before: Range) {
@@ -85,7 +92,7 @@ export const monthLabel = (key: string) => `${MONTH_NAMES[Number(key.slice(5, 7)
 
 /** The years worth offering: from the first sale to this year. */
 export function reportYears(data: Data, today: string): number[] {
-  const years = [...won(data).filter(dated).map((d) => d.wonDate!), ...data.expenses.map((e) => e.date)].map((d) => Number(d.slice(0, 4)));
+  const years = [...won(data).filter(dated).map((d) => d.wonDate!), ...data.expenses.map((e) => e.date), ...data.invoices.flatMap((i) => (i.status === "Paid" && i.paidDate ? [i.paidDate] : []))].map((d) => Number(d.slice(0, 4)));
   const now = Number(today.slice(0, 4));
   const first = Math.max(1900, Math.min(now - 1, ...years));
   const last = Math.min(3000, Math.max(now, ...years));

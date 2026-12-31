@@ -1,5 +1,5 @@
 "use client";
-import { CalendarCheck, ChartColumn, Download, Hash, Scale, TrendingUp, Trophy, Wallet } from "lucide-react";
+import { Banknote, CalendarCheck, ChartColumn, Download, Hash, Scale, TrendingUp, Trophy, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Named } from "@/components/Badges";
 import BalanceCard from "@/components/Balance";
@@ -9,7 +9,7 @@ import Pager from "@/components/Pager";
 import { pageOf } from "@/lib/paging";
 import { reportCsv } from "@/lib/csv";
 import { customerName, money, shortDate, todayISO } from "@/lib/data";
-import { calendarPeriod, customPeriod, MONTH_NAMES, monthLabel, Period, reportYears, salesReport, targetProgress } from "@/lib/report";
+import { calendarPeriod, customPeriod, moneyReceived, MONTH_NAMES, monthLabel, Period, reportYears, salesReport, targetProgress } from "@/lib/report";
 import { isOn } from "@/lib/features";
 import { useData, useDetails } from "@/lib/store";
 
@@ -29,6 +29,7 @@ export default function Reports() {
   const chosen = choice === "custom" ? customPeriod(from, to) : calendarPeriod(year, choice);
   const report = chosen && salesReport(data, chosen.range, chosen.before);
   const cash = (n: number) => money(n, data.currency);
+  const received = chosen && isOn(details, "invoices") ? moneyReceived(data, chosen.range) : null;
   const short = new Intl.NumberFormat("en-US", { style: "currency", currency: data.currency, notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 });
   const largest = Math.max(1, ...(report?.months.map((m) => m.total) ?? []));
   // The chosen calendar period against the target; for a custom range, this month.
@@ -122,6 +123,19 @@ export default function Reports() {
                 ))}
               </ul>
             </div>
+          )}
+
+          {received && (
+            <section className="card stat">
+              <span className="muted stat-label">
+                <Banknote aria-hidden />
+                Money received
+              </span>
+              <strong>{cash(received.total)}</strong>
+              <span className="muted stat-line">
+                {received.count} paid {received.count === 1 ? "invoice" : "invoices"}, by date paid. Not part of sales.
+              </span>
+            </section>
           )}
 
           {goal && goalReport && (

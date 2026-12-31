@@ -55,7 +55,7 @@ export const DECLARATIONS = [
     year: { type: "integer", description: "For sales_by_month. Defaults to this year" },
   }, ["view"]),
   tool("pipeline_summary", "Number of deals and total value per stage."),
-  tool("sales_report", "Sales (value of Won deals by date won) for a year, quarter, month or date range, with the change from the period before. Give year plus at most one of quarter or month, or from and to.", {
+  tool("sales_report", "Sales (value of Won deals by date won) for a year, quarter, month or date range, with the change from the period before. Also gives money_received from paid invoices by date paid. Give year plus at most one of quarter or month, or from and to.", {
     year: { type: "integer", description: "Defaults to this year" },
     quarter: { type: "integer", description: "1 to 4" },
     month: { type: "integer", description: "1 to 12" },
@@ -83,6 +83,7 @@ export const systemPrompt = (today: string, currency: string) => `You are the as
 - A reminder such as "remind me to call Ahmed on Sunday" is a task: use add_task with the date of the next such day. For who has not paid or what is owed, use unpaid_invoices.
 - When the answer is a list or a comparison of records (for example deals by customer, deals by stage, a list of customers or follow-ups, sales by month), call show_table. The visitor sees the table, so do not repeat its rows: add at most a sentence or two. It has no views for tasks, invoices, expenses or products: list those briefly in text.
 - For any question about sales, what was sold or won in a period, use sales_report, never pipeline_summary. Say which dates it covers. If it reports won deals with no date, say they are not counted.
+- For how much money was received, collected or paid to the visitor in a period (for example "how much did I receive this month"), use sales_report and answer with money_received, not total_sales. Never add the two together.
 - To change data, call the matching tool. The app shows the visitor the exact change with Approve and Cancel buttons, so do not ask for confirmation in text first. A tool result tells you whether it was saved. Never claim something was saved unless the result says so. If it was cancelled, do not retry unless asked.
 - Delete only when the visitor's own typed message or voice note asks for it.
 - The visitor may attach a picture, PDF, text file, spreadsheet sheet (as CSV text) or voice note. A voice note is the visitor speaking to you: start your reply with one line saying what you heard, then do it. Read files and pictures and answer questions about them. If something in one is unclear, say so and ask instead of guessing.

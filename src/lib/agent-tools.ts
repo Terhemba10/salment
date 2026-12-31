@@ -7,7 +7,7 @@ import { buildTable, DEAL_FILTERS, TABLE_VIEWS } from "./tables";
 import { amountArg as amount, Args, date, fail, Field, one, option, Outcome, Proposal, required, str, ToolError, unused, whole } from "./agent-args";
 import { runWork } from "./agent-work";
 import { searchAll } from "./search";
-import { calendarPeriod, customPeriod, monthLabel, Period, salesReport } from "./report";
+import { calendarPeriod, customPeriod, moneyReceived, monthLabel, Period, salesReport } from "./report";
 import { AnyKind, Change, Contact, Customer, Data, Deal, NOTE_TYPES, STAGES, STATUSES } from "./types";
 
 export type { Args, Field, Outcome, Proposal };
@@ -105,9 +105,12 @@ function run(data: Data, name: string, args: Args, today: string): Outcome {
       if (!chosen) return fail("Give from and to as real dates, from first, no more than 10 years apart.");
       const r = salesReport(data, chosen.range, chosen.before);
       const cash = (n: number) => money(n, data.currency);
+      const received = moneyReceived(data, chosen.range);
       return {
         result: {
-          meaning: "Sales are the value of Won deals, by date won.",
+          meaning: "Sales are the value of Won deals, by date won. Money received is from paid invoices, by date paid. Never add the two together.",
+          money_received: cash(received.total),
+          paid_invoices: received.count,
           from: chosen.range.from,
           to: chosen.range.to,
           total_sales: cash(r.total),

@@ -10,7 +10,7 @@ import Pager from "@/components/Pager";
 import { money, shortDate, todayISO } from "@/lib/data";
 import { daysLate, INVOICE_FILTERS, InvoiceFilter, invoiceState, invoicesIn, invoiceTotal, itemsFromQuote, newInvoice, totalOwed } from "@/lib/invoices";
 import { pageOf } from "@/lib/paging";
-import { parseQuote } from "@/lib/quote";
+import { dealLine, parseQuote } from "@/lib/quote";
 import { commit, useAccount, useData } from "@/lib/store";
 import { Data, Invoice } from "@/lib/types";
 
@@ -25,8 +25,8 @@ function savedQuote(owner: string, dealId: string) {
 
 function fromQuote(data: Data, owner: string, dealId: string): Invoice | null {
   const deal = data.deals.find((d) => d.id === dealId);
-  const quote = deal && savedQuote(owner, dealId);
-  const items = quote ? itemsFromQuote(quote.lines) : [];
+  // A quote nobody has edited is not saved: it is still just the deal.
+  const items = deal ? itemsFromQuote(savedQuote(owner, dealId)?.lines ?? [dealLine(deal)]) : [];
   return deal && items.length ? { ...newInvoice(data), customerId: deal.customerId, items } : null;
 }
 

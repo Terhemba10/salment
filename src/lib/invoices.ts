@@ -52,7 +52,7 @@ export function invoiceChanges(data: Data, before: Invoice | undefined, after: I
     const taken = (is.get(id) ?? 0) - (was.get(id) ?? 0);
     if (!product || product.stock === null || !taken) continue;
     const stock = cents(product.stock - taken);
-    if (stock < 0 && taken > 0) short.push(`${product.name}: ${product.stock} in stock, ${is.get(id)! - (was.get(id) ?? 0)} more needed`);
+    if (stock < 0 && taken > 0) short.push(`${product.name}: ${product.stock} in stock, ${cents(Math.min(taken, -stock))} more needed`);
     changes.push({ op: "save", kind: "product", record: { ...product, stock } });
   }
   return { changes, short };

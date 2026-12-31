@@ -7,7 +7,7 @@ import Empty from "@/components/Empty";
 import { customerName, money, todayISO } from "@/lib/data";
 import { contactLines, Details, oldQuoteBusiness } from "@/lib/details";
 import { recipient } from "@/lib/draft";
-import { emptyLine, Line, lineTotal, MAX_LINES, missing, parseQuote, Quote, quoteTotal, usedLines, validUntil } from "@/lib/quote";
+import { dealLine, emptyLine, Line, lineTotal, MAX_LINES, missing, parseQuote, Quote, quoteTotal, usedLines, validUntil } from "@/lib/quote";
 import { isOn } from "@/lib/features";
 import { useAccount, useData, useDetails } from "@/lib/store";
 import { Data, Deal } from "@/lib/types";
@@ -42,7 +42,7 @@ function Editor({ data, deal, owner, details }: { data: Data; deal: Deal; owner:
         contact: contactLines(details) || old.contact,
         date: todayISO(),
         validDays: "30",
-        lines: [emptyLine()],
+        lines: [dealLine(deal)],
       }
     );
   });

@@ -7,6 +7,9 @@ export type Quote = { business: string; contact: string; date: string; validDays
 export const MAX_LINES = 30;
 export const emptyLine = (description = ""): Line => ({ description, quantity: "1", price: "" });
 
+/** Line 1 of a quote that has not been edited yet: the deal itself. */
+export const dealLine = (deal: { name: string; value: number | null }): Line => ({ description: deal.name.slice(0, 200), quantity: "1", price: deal.value === null ? "" : String(deal.value) });
+
 const number = (s: string) => (s.trim() === "" || !Number.isFinite(Number(s)) || Number(s) < 0 ? null : Number(s));
 
 /** null until both the quantity and the price are filled in. Rounded to cents. */
