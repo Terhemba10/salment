@@ -310,6 +310,8 @@ export function skipGuestRecords() {
 
 /** False once the visitor has turned the agent off: nothing may then be sent to the AI. */
 export const aiOn = () => !details?.agentOff;
+/** False for a signed-in account whose database cannot yet hold tasks, products, invoices and expenses. */
+export const extrasReady = () => account.extras;
 
 export function getData(): Data {
   return cache ?? emptyData();

@@ -15,6 +15,7 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
+import { DECLARATIONS } from "../src/lib/declarations";
 import { readCopy, removeCopies, saveCopy } from "../src/lib/offline";
 import { isOn, kindOn } from "../src/lib/features";
 import { searchAll } from "../src/lib/search";
@@ -532,4 +533,26 @@ test("the offline copy is per account and removed on sign-out", () => {
   assert.deepEqual([readCopy(store, "anna"), !!readCopy(store, "ben")], [null, true]);
   removeCopies(store);
   assert.deepEqual([...map.keys()], ["salment:theme"]);
+});
+
+test("the agent adds tasks and invoices as proposals only, and says who has not paid", () => {
+  const start = { ...exampleData(), products: [{ id: "p", name: "Cable", price: 2, stock: 1, low: 0 }] };
+  const task = runTool(start, "add_task", { name: "Call Ahmed", due_date: "2027-01-03" }, "2026-12-31");
+  assert.ok("proposal" in task && task.proposal.changes[0].op === "save");
+  assert.equal(start.tasks.length, 0);
+  const made = runTool(start, "add_invoice", { customer_name: "example bakery co.", items: [{ product_name: "cable", quantity: 3 }] }, "2026-12-31");
+  assert.ok("proposal" in made);
+  assert.ok(made.proposal.sections[1].heading.includes("not enough"));
+  const after = applyChanges(start, made.proposal.changes);
+  assert.equal(after.products[0].stock, -2);
+  const owed = runTool(after, "unpaid_invoices", {}, "2027-03-01");
+  assert.ok("result" in owed && owed.result.total_owed === "$6.00" && owed.result.unpaid === 1);
+  assert.ok("result" in runTool(start, "add_invoice", { customer_name: "Nobody", items: [] }, "2026-12-31"));
+});
+
+test("the agent's tools for work records are all declared and handled", () => {
+  for (const d of DECLARATIONS) {
+    const out = runTool(exampleData(), d.name, {}, "2026-12-31");
+    assert.ok(!("result" in out && String(out.result.error).startsWith("Unknown tool")), d.name);
+  }
 });

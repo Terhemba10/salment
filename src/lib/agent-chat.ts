@@ -7,9 +7,9 @@ import { fingerprint, Proposal, runTool } from "./agent-tools";
 import { todayISO } from "./data";
 import { Channel, Draft, draftRequest, requestDraft } from "./draft";
 import type { ChatTable } from "./tables";
-import { aiOn, commit, getData, onUserChange, ready } from "./store";
+import { aiOn, commit, extrasReady, getData, onUserChange, ready } from "./store";
 import { supabase } from "./supabase";
-import { MAX_MESSAGE_LENGTH } from "./types";
+import { EXTRA_KINDS, MAX_MESSAGE_LENGTH } from "./types";
 
 // `at` is when it was said. Chats saved before times were recorded do not have it.
 export type Item = { at?: string } & (
@@ -155,6 +155,8 @@ async function handleCall(name: string, args: Record<string, unknown>, mine: num
   }
 
   const { proposal } = outcome;
+  if (!extrasReady() && proposal.changes.some((x) => (EXTRA_KINDS as readonly string[]).includes(x.kind)))
+    return { saved: false, error: "This account cannot save tasks, products, invoices or expenses yet: the database needs an update. Tell the visitor." };
   const index = state.items.length;
   add({ type: "proposal", proposal, status: "pending" });
   set({ waiting: true });
