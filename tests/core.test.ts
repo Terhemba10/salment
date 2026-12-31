@@ -13,6 +13,7 @@ import { contactLines, hasDetails, parseDetails } from "../src/lib/details";
 import { strFromU8, unzipSync } from "fflate";
 import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
+import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
 import type { Task } from "../src/lib/types";
 import readXlsx from "read-excel-file/node";
@@ -426,4 +427,10 @@ test("data saved before the new records existed still loads, and one bad row is 
 test("a long list is shown one page at a time", () => {
   const rows = Array.from({ length: 60 }, (_, i) => i);
   assert.deepEqual([pageOf(rows, 0).rows.length, pageOf(rows, 9).rows[0], pageOf(rows, 9).pages, pageOf([], 3).page], [25, 50, 3, 0]);
+});
+
+test("stock at or below its level is low; services never are", () => {
+  const data = { ...emptyData(), products: [{ id: "a", name: "Cable", price: 2, stock: 3, low: 3 }, { id: "b", name: "Router", price: 90, stock: 9, low: 2 }, { id: "c", name: "Install", price: 50, stock: null, low: null }] };
+  assert.deepEqual(lowStock(data).map((p) => p.id), ["a"]);
+  assert.deepEqual(productsIn(data, "Services").map((p) => p.id), ["c"]);
 });
