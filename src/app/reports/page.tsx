@@ -2,6 +2,7 @@
 import { CalendarCheck, ChartColumn, Download, Hash, Scale, TrendingUp, Trophy, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Named } from "@/components/Badges";
+import BalanceCard from "@/components/Balance";
 import Empty from "@/components/Empty";
 import RecordForm, { Editing } from "@/components/RecordForm";
 import { reportCsv } from "@/lib/csv";
@@ -227,6 +228,7 @@ export default function Reports() {
           )}
         </>
       )}
+      {chosen && <BalanceCard data={data} range={chosen.range} />}
       <RecordForm data={data} editing={editing} onClose={() => setEditing(null)} />
     </>
   );

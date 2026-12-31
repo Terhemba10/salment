@@ -15,6 +15,7 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
+import { groupBalance, monthlyBalance } from "../src/lib/expenses";
 import { invoiceChanges, invoiceState, newInvoice, nextNumber, totalOwed } from "../src/lib/invoices";
 import type { Invoice, Task } from "../src/lib/types";
 import readXlsx from "read-excel-file/node";
@@ -460,4 +461,14 @@ test("invoice numbers go up, overdue comes from the due date, and only unpaid mo
   assert.equal(nextNumber(data), "INV-0008");
   assert.equal(totalOwed(data), 0.3);
   assert.deepEqual([invoiceState(data.invoices[0], "2027-01-15"), invoiceState(data.invoices[0], "2027-01-16"), invoiceState(data.invoices[1], "2030-01-01")], ["Unpaid", "Overdue", "Paid"]);
+});
+
+test("sales minus expenses adds up by month, quarter and year", () => {
+  const deal = { id: "d", name: "d", stage: "Won" as const, value: 100, followUpDate: "", nextStep: "", customerId: "", contactIds: [], wonDate: "2027-02-10" };
+  const expense = (id: string, date: string, amount: number) => ({ id, name: id, date, amount, category: "Rent", note: "" });
+  const months = monthlyBalance({ ...emptyData(), deals: [deal], expenses: [expense("a", "2027-02-01", 30.1), expense("b", "2027-04-30", 20), expense("c", "2028-01-01", 5)] }, { from: "2027-01-01", to: "2027-12-31" });
+  assert.equal(months.length, 12);
+  assert.equal(months[1].left, 69.9);
+  assert.deepEqual(groupBalance(months, "quarter").map((q) => q.left), [69.9, -20, 0, 0]);
+  assert.deepEqual(groupBalance(months, "year"), [{ key: "2027", sales: 100, expenses: 50.1, left: 49.9 }]);
 });

@@ -1,5 +1,5 @@
 "use client";
-import { Building2, CalendarCheck, Handshake, LayoutDashboard, Menu, MessageSquare, Users, CircleUserRound, ChartColumn, ListTodo, Package, FileText } from "lucide-react";
+import { Building2, CalendarCheck, Handshake, LayoutDashboard, Menu, MessageSquare, Users, CircleUserRound, ChartColumn, ListTodo, Package, FileText, Receipt } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -19,6 +19,7 @@ const PAGES = [
   ["/contacts", "Contacts", Users],
   ["/products", "Products", Package],
   ["/invoices", "Invoices", FileText],
+  ["/expenses", "Expenses", Receipt],
   ["/reports", "Reports", ChartColumn],
   ["/agent", "Agent", MessageSquare],
 ] as const;

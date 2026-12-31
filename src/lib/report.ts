@@ -85,7 +85,7 @@ export const monthLabel = (key: string) => `${MONTH_NAMES[Number(key.slice(5, 7)
 
 /** The years worth offering: from the first sale to this year. */
 export function reportYears(data: Data, today: string): number[] {
-  const years = won(data).filter(dated).map((d) => Number(d.wonDate!.slice(0, 4)));
+  const years = [...won(data).filter(dated).map((d) => d.wonDate!), ...data.expenses.map((e) => e.date)].map((d) => Number(d.slice(0, 4)));
   const now = Number(today.slice(0, 4));
   const first = Math.max(1900, Math.min(now - 1, ...years));
   const last = Math.min(3000, Math.max(now, ...years));
