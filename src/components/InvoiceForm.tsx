@@ -4,8 +4,10 @@ import { useState } from "react";
 import { customerName, findByName, isValidDate, money, todayISO } from "@/lib/data";
 import { invoiceChanges, invoiceTotal, MAX_ITEMS } from "@/lib/invoices";
 import { commit, getData } from "@/lib/store";
-import { Data, Invoice, INVOICE_STATUSES } from "@/lib/types";
+import { setRepeat } from "@/lib/repeat";
+import { Data, Every, Invoice, INVOICE_STATUSES } from "@/lib/types";
 import FormDialog from "./FormDialog";
+import RepeatFields from "./RepeatFields";
 
 type Row = { description: string; quantity: string; price: string; productId: string };
 const blank: Row = { description: "", quantity: "1", price: "", productId: "" };
@@ -54,6 +56,8 @@ export default function InvoiceForm({ data, start, onClose }: { data: Data; star
       paidDate: status === "Paid" ? paidDate : undefined,
       items,
     };
+    // The dates of later copies are counted from the original issue date until that date is changed.
+    record.repeat = setRepeat(current?.repeat, get("repeat") as Every | "", current?.repeat && current.issueDate === issueDate ? current.repeat.from : issueDate, form.has("paused"));
     const next = invoiceChanges(now, current, record);
     if (next.short.length && !confirm(`Not enough stock.\n${next.short.join("\n")}\n\nSave the invoice anyway?`)) return "Not saved: there is not enough stock.";
     return commit(next.changes) ? "" : "That could not be saved.";
@@ -144,6 +148,7 @@ export default function InvoiceForm({ data, start, onClose }: { data: Data; star
           Not enough stock. {short.join("; ")}.
         </p>
       )}
+      <RepeatFields repeat={start.repeat} />
       <label>
         Status
         <select value={status} onChange={(e) => setStatus(e.target.value as Invoice["status"])}>

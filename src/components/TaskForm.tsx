@@ -1,8 +1,10 @@
 "use client";
 import { isValidDate, newId } from "@/lib/data";
 import { commit, getData } from "@/lib/store";
-import { Data, Task } from "@/lib/types";
+import { setRepeat } from "@/lib/repeat";
+import { Data, Every, Task } from "@/lib/types";
 import FormDialog from "./FormDialog";
+import RepeatFields from "./RepeatFields";
 
 /** Add a task (no id) or edit one. */
 export default function TaskForm({ data, id, onClose }: { data: Data; id?: string; onClose: () => void }) {
@@ -14,7 +16,10 @@ export default function TaskForm({ data, id, onClose }: { data: Data; id?: strin
     const dueDate = get("dueDate");
     if (!name) return "Say what needs doing.";
     if (dueDate && !isValidDate(dueDate)) return "Enter a real date.";
-    const record: Task = { ...old, id: old?.id ?? newId(), name, note: get("note"), dueDate, done: old?.done ?? false, customerId: get("customerId"), dealId: get("dealId") };
+    const every = get("repeat") as Every | "";
+    if (every && !dueDate) return "A repeating task needs a due date.";
+    const repeat = setRepeat(old?.repeat, every, old?.repeat && old.dueDate === dueDate ? old.repeat.from : dueDate, form.has("paused"));
+    const record: Task = { ...old, id: old?.id ?? newId(), name, note: get("note"), dueDate, done: old?.done ?? false, customerId: get("customerId"), dealId: get("dealId"), repeat };
     return commit([{ op: "save", kind: "task", record }]) ? "" : "That could not be saved.";
   }
 
@@ -30,6 +35,7 @@ export default function TaskForm({ data, id, onClose }: { data: Data; id?: strin
         Due date
         <input name="dueDate" type="date" defaultValue={old?.dueDate} />
       </label>
+      <RepeatFields repeat={old?.repeat} />
       <label>
         Note
         <textarea name="note" rows={3} defaultValue={old?.note} maxLength={500} />

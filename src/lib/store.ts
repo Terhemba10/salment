@@ -3,6 +3,7 @@
 // Signed in: they live in the account's private rows in the database.
 import { useSyncExternalStore } from "react";
 import { applyChanges, emptyData, hasRecords, ownRecords, parseData } from "./data";
+import { dueCopies } from "./repeat";
 import { Details, hasDetails, parseDetails } from "./details";
 import { exampleData } from "./examples";
 import { codeOwed } from "./mfa";
@@ -109,11 +110,21 @@ async function pull() {
     cache = loaded.data;
     details = loaded.details;
     account = { ...account, problem: "", extras: loaded.extras };
+    emit();
+    catchUp();
+    return;
   } catch {
     if (mine !== generation) return;
     if (!cache) account = { ...account, problem: "Your records could not be loaded. Check your connection, then reload the page." };
   }
   emit();
+}
+
+/** Creates the copies of repeating tasks and invoices that have become due. */
+function catchUp() {
+  if (!cache || (account.userId && !account.extras)) return;
+  const changes = dueCopies(cache);
+  if (changes.length) commit(changes);
 }
 
 function switchTo(userId: string, email: string) {
@@ -137,6 +148,7 @@ function switchTo(userId: string, email: string) {
   if (changed) userListeners.forEach((l) => l());
   emit();
   if (userId) void pull();
+  else catchUp();
 }
 
 if (typeof window !== "undefined") {
@@ -150,7 +162,9 @@ if (typeof window !== "undefined") {
   );
   // Pick up changes made on another device when the visitor comes back.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && account.userId) void queue.then(pull);
+    if (document.visibilityState !== "visible" || !account.known) return;
+    if (account.userId) void queue.then(pull);
+    else catchUp();
   });
   window.addEventListener("storage", (e) => {
     if (account.known && !account.userId && (e.key === KEY || e.key === null)) {

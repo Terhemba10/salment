@@ -15,6 +15,7 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
+import { dueCopies, occurrence, setRepeat } from "../src/lib/repeat";
 import { groupBalance, monthlyBalance } from "../src/lib/expenses";
 import { invoiceChanges, invoiceState, newInvoice, nextNumber, totalOwed } from "../src/lib/invoices";
 import type { Invoice, Task } from "../src/lib/types";
@@ -471,4 +472,33 @@ test("sales minus expenses adds up by month, quarter and year", () => {
   assert.equal(months[1].left, 69.9);
   assert.deepEqual(groupBalance(months, "quarter").map((q) => q.left), [69.9, -20, 0, 0]);
   assert.deepEqual(groupBalance(months, "year"), [{ key: "2027", sales: 100, expenses: 50.1, left: 49.9 }]);
+});
+
+test("repeats fall on the right dates, short months included", () => {
+  assert.equal(occurrence("2027-01-31", "monthly", 1), "2027-02-28");
+  assert.equal(occurrence("2027-01-31", "monthly", 2), "2027-03-31");
+  assert.equal(occurrence("2028-02-29", "yearly", 1), "2029-02-28");
+  assert.equal(occurrence("2027-01-01", "weekly", 2), "2027-01-15");
+});
+
+test("due copies are made once, however often the app is opened, and deleted ones stay deleted", () => {
+  const task: Task = { ...aTask("t", "2027-01-01"), repeat: { every: "weekly", from: "2027-01-01", made: 0 } };
+  const invoice: Invoice = { ...newInvoice(emptyData(), "2027-01-01"), id: "i", items: [{ description: "Cable", quantity: 2, price: 1, productId: "p" }], repeat: { every: "monthly", from: "2027-01-01", made: 0 } };
+  const start = { ...emptyData(), tasks: [task], invoices: [invoice], products: [{ id: "p", name: "Cable", price: 1, stock: 10, low: 0 }] };
+  const first = applyChanges(start, dueCopies(start, "2027-02-02"));
+  assert.deepEqual([first.tasks.length, first.invoices.length, first.products[0].stock], [5, 2, 8]);
+  assert.equal(first.invoices[1].name, "INV-0002");
+  assert.deepEqual(dueCopies(first, "2027-02-02"), []);
+  // The same day on another device, from the same starting records, gives the same ids.
+  assert.deepEqual(applyChanges(start, dueCopies(start, "2027-02-02")).tasks.map((t) => t.id), first.tasks.map((t) => t.id));
+  const deleted = applyChanges(first, [{ op: "delete", kind: "task", id: first.tasks[1].id }]);
+  assert.deepEqual(dueCopies(deleted, "2027-02-02"), []);
+});
+
+test("pausing stops copies, and resuming skips the ones missed", () => {
+  const made = setRepeat(undefined, "weekly", "2027-01-01", false, "2027-01-01")!;
+  const paused = setRepeat(made, "weekly", "2027-01-01", true, "2027-01-02")!;
+  assert.deepEqual(dueCopies({ ...emptyData(), tasks: [{ ...aTask("t", "2027-01-01"), repeat: paused }] }, "2027-03-01"), []);
+  assert.equal(setRepeat(paused, "weekly", "2027-01-01", false, "2027-03-01")!.made, 8);
+  assert.equal(setRepeat(made, "", "2027-01-01", false), undefined);
 });

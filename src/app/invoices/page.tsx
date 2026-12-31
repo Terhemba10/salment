@@ -113,6 +113,7 @@ function List({ data, owner }: { data: Data; owner: string }) {
                       <button className="link name" onClick={() => setEditing(i)}>
                         {i.name}
                       </button>
+                      {i.repeat && <span className="muted"> · {i.repeat.paused ? "repeat paused" : i.repeat.every}</span>}
                     </td>
                     <td data-label="Customer">{i.billTo}</td>
                     <td data-label="Due" className="date">

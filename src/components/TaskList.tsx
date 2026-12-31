@@ -16,7 +16,7 @@ export default function TaskList({ data, tasks, open }: { data: Data; tasks: Tas
               <button className="link name" onClick={() => open(t.id)}>
                 {t.name}
               </button>
-              <span className="muted">{[links, t.note].filter(Boolean).join(" · ")}</span>
+              <span className="muted">{[t.repeat && (t.repeat.paused ? "Repeat paused" : `Repeats ${t.repeat.every}`), links, t.note].filter(Boolean).join(" · ")}</span>
             </div>
             <span className={taskGroup(t) === "Overdue" ? "date overdue" : "date muted"}>{t.dueDate ? shortDate(t.dueDate) : "No date"}</span>
             <button onClick={() => commit([{ op: "save", kind: "task", record: { ...t, done: !t.done } }])}>
