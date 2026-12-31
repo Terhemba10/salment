@@ -43,7 +43,8 @@ function DraftMessage() {
     try {
       setResult({ channel, draft: await requestDraft(request) });
     } catch (e) {
-      setProblem((e as Error).message);
+      const message = (e as Error).message;
+      setProblem(message.includes("still works") ? message : `${message} The rest of the app still works.`);
     }
     setBusy(false);
   }

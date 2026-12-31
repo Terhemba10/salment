@@ -1,21 +1,26 @@
 "use client";
-import { CalendarClock, ChartColumn, Check, SquarePen, UserPlus, X } from "lucide-react";
+import { CalendarClock, ChartColumn, Check, ListTodo, Package, Receipt, SquarePen, UserPlus, Wallet, X } from "lucide-react";
 import Image from "next/image";
 import { Fragment, useEffect } from "react";
 import DraftEditor from "@/components/DraftEditor";
 import TableCard from "@/components/TableCard";
-import { answer, editDraft, Item, resetChat, send, useChat } from "@/lib/agent-chat";
+import { answer, editDraft, Item, resetChat, useChat } from "@/lib/agent-chat";
+import { isOn } from "@/lib/features";
 import { leaveGuest, useAccount, useDetails } from "@/lib/store";
 import Link from "next/link";
 import { dayLabel, timeLabel } from "@/lib/when";
-import Composer from "./composer";
+import Composer, { FILL_EVENT } from "./composer";
 import History from "./history";
 
-// Each example is sent exactly as written.
+// Tapping one puts it in the message box, to be changed or sent.
 const SUGGESTIONS = [
-  ["Summarise the pipeline", ChartColumn],
-  ["Which follow-ups are overdue?", CalendarClock],
-  ["Add a customer called Example Print Shop with a contact Example Pat Lee", UserPlus],
+  ["Who owes me money?", Wallet, "invoices"],
+  ["What must I do today?", CalendarClock, "tasks"],
+  ["Remind me to call Ahmed on Sunday", ListTodo, "tasks"],
+  ["How much did I sell this month?", ChartColumn, "deals"],
+  ["What is running out of stock?", Package, "products"],
+  ["Add an expense of 20 for transport", Receipt, "expenses"],
+  ["Add a customer called Example Print Shop", UserPlus, null],
 ] as const;
 
 function ProposalCard({ item }: { item: Extract<Item, { type: "proposal" }> }) {
@@ -93,7 +98,7 @@ export default function Agent() {
           </button>
         </div>
       </div>
-      <p className="muted ai-note">AI answers come from Google Gemini, which may use your messages and files to improve its products. Nothing changes until you press Approve.</p>
+      <p className="muted ai-note">AI answers come from Google Gemini. Nothing changes until you press Approve.</p>
       {known && !userId && (
         <p className="muted">
           <button type="button" className="link" onClick={leaveGuest}>
@@ -106,10 +111,10 @@ export default function Agent() {
         {items.length === 0 && (
           <div className="welcome">
             <Image src="/logo.svg" alt="" width={64} height={64} />
-            <p>Ask about your customers and deals, or tell me what to change. I show every change for your approval first.</p>
+            <p>Ask me about your business, or tell me what to add or change. Tap an example to start. I show every change for your approval first.</p>
             <div className="suggestions">
-              {SUGGESTIONS.map(([s, Icon]) => (
-                <button key={s} onClick={() => void send(s)}>
+              {SUGGESTIONS.filter(([, , feature]) => !feature || isOn(details, feature)).map(([s, Icon]) => (
+                <button key={s} onClick={() => window.dispatchEvent(new CustomEvent(FILL_EVENT, { detail: s }))}>
                   <Icon aria-hidden />
                   <span>{s}</span>
                 </button>

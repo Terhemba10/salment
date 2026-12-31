@@ -16,9 +16,9 @@ export function checkLimit(visitor: string, now = Date.now()): string | null {
     hits.clear();
   }
   const recent = hits.get(visitor) ?? [];
-  if (recent.length >= PER_DAY) return "You have reached today's limit for the agent. It resets at midnight UTC. The rest of the CRM still works.";
-  if (recent.filter((t) => now - t < 60_000).length >= PER_MINUTE) return "You are sending messages quickly. Please wait a minute and try again.";
-  if (total >= ALL_VISITORS_PER_DAY) return "The agent is very busy today and has reached its limit. Please try again tomorrow. The rest of the CRM still works.";
+  if (recent.length >= PER_DAY) return "You have reached today's limit for the agent. It resets at midnight UTC. The rest of the app still works.";
+  if (recent.filter((t) => now - t < 60_000).length >= PER_MINUTE) return "You are sending messages quickly. Please wait a minute and try again. The rest of the app still works.";
+  if (total >= ALL_VISITORS_PER_DAY) return "The agent is very busy today and has reached its limit. Please try again tomorrow. The rest of the app still works.";
   recent.push(now);
   hits.set(visitor, recent);
   total++;

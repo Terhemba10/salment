@@ -185,7 +185,13 @@ async function handleCall(name: string, args: Record<string, unknown>, mine: num
   return { saved: true };
 }
 
-function errorText(e: unknown) {
+/** Always says that only the AI is affected. */
+const errorText = (e: unknown) => {
+  const message = reason(e);
+  return message.includes("still works") ? message : `${message} The rest of the app still works.`;
+};
+
+function reason(e: unknown) {
   if (e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError")) return TOO_SLOW;
   if (e instanceof TypeError) return "You seem to be offline. Please try again.";
   return (e as Error).message;

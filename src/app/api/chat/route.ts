@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   if (origin && new URL(origin).host !== req.headers.get("host")) return reply(403, "Requests from other sites are not allowed.");
 
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return reply(503, "The agent is not set up yet: the server has no Gemini API key. The rest of the CRM works.");
+  if (!key) return reply(503, "The agent is not set up yet: the server has no Gemini API key. The rest of the app still works.");
 
   // x-real-ip is set by Vercel and cannot be chosen by the visitor.
   const visitor = req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";

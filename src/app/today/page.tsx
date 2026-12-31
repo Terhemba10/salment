@@ -3,6 +3,7 @@ import { CalendarClock, CalendarDays, CircleCheck, Pencil, Sun } from "lucide-re
 import { useState } from "react";
 import Empty from "@/components/Empty";
 import RecordForm, { Editing } from "@/components/RecordForm";
+import QuickAnswers from "@/components/QuickAnswers";
 import TaskForm from "@/components/TaskForm";
 import TaskList from "@/components/TaskList";
 import { tasksIn } from "@/lib/tasks";
@@ -66,6 +67,7 @@ export default function Today() {
       <div className="head">
         <h1>Today</h1>
       </div>
+      <QuickAnswers />
       {isOn(details, "tasks") && (
       <section className="card">
         <h2>Tasks due ({tasks.length})</h2>

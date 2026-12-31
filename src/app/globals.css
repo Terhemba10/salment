@@ -415,3 +415,11 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--line); }
 .setup { display: flex; flex-direction: column; gap: 10px; }
 .setup > label { display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
 .notice.offline { background: var(--notice); border: 1px solid var(--notice-line); font-weight: 600; }
+.quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.quick button { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 10px; padding: var(--pad); min-height: 96px; border-radius: var(--radius); text-align: left; font-weight: 600; }
+.quick button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.quick .lucide { width: 24px; height: 24px; color: var(--accent); }
+.answer { margin-top: 10px; overflow-wrap: anywhere; }
+.answer p { margin: 0 0 6px; }
+.answer ul { margin: 0 0 10px; padding-left: 18px; }
+.ai-line { margin: 0; text-align: center; }

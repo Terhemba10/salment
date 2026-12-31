@@ -15,6 +15,7 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
+import { answerQuestion, questionsFor } from "../src/lib/quick";
 import { DECLARATIONS } from "../src/lib/declarations";
 import { readCopy, removeCopies, saveCopy } from "../src/lib/offline";
 import { isOn, kindOn } from "../src/lib/features";
@@ -555,4 +556,13 @@ test("the agent's tools for work records are all declared and handled", () => {
     const out = runTool(exampleData(), d.name, {}, "2026-12-31");
     assert.ok(!("result" in out && String(out.result.error).startsWith("Unknown tool")), d.name);
   }
+});
+
+test("the one-tap questions are answered from the records, and only for features in use", () => {
+  assert.deepEqual(questionsFor(parseDetails({ hidden: ["invoices", "products"] })), ["today", "sold"]);
+  const data = { ...exampleData(), products: [{ id: "p", name: "Cable", price: 2, stock: 1, low: 5 }], invoices: [{ ...newInvoice(emptyData(), "2027-01-01"), billTo: "Example Bakery Co.", items: [{ description: "x", quantity: 2, price: 5 }] }] };
+  assert.equal(answerQuestion(data, null, "owed", "2027-02-01").summary, "You are owed $10.00.");
+  assert.deepEqual(answerQuestion(data, null, "stock").lines, ["Cable: 1 left"]);
+  assert.ok(answerQuestion(data, null, "today").lines.some((l) => l.startsWith("Follow up:")));
+  assert.equal(answerQuestion(emptyData(), null, "sold").summary, "No sales yet this month.");
 });

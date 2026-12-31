@@ -54,8 +54,8 @@ export async function withFallback<T>(attempt: Attempt<T>, options: Options): Pr
 export function failureMessage(failures: Failure[]): { status: number; error: string } {
   const statuses = failures.map((f) => f.status);
   if (statuses.includes(429))
-    return { status: 429, error: "The free AI quota is used up for now. Please try again later. The rest of the CRM still works." };
+    return { status: 429, error: "The free AI quota is used up for now. Please try again later. The rest of the app still works." };
   if (statuses.length && statuses.every((s) => BUSY.has(s)))
-    return { status: 503, error: "Google's free AI models are busy and did not answer in time. Please try again in a minute. The rest of the CRM still works." };
-  return { status: 502, error: "The agent could not reach the AI service. Please try again later. The rest of the CRM still works." };
+    return { status: 503, error: "Google's free AI models are busy and did not answer in time. Please try again in a minute. The rest of the app still works." };
+  return { status: 502, error: "The agent could not reach the AI service. Please try again later. The rest of the app still works." };
 }

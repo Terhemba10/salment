@@ -9,6 +9,9 @@ import { readSheets } from "@/lib/read-sheet";
 import type { Sheet } from "@/lib/sheets";
 import { MAX_MESSAGE_LENGTH } from "@/lib/types";
 
+/** An example on the Agent page asks to be put in the message box. */
+export const FILL_EVENT = "salment:fill";
+
 const ICONS = { plus: Plus, mic: Mic, send: ArrowUp, pause: Pause, trash: Trash2, camera: Camera, photo: ImageIcon, file: FileText, close: X };
 
 function Icon({ name }: { name: keyof typeof ICONS }) {
@@ -37,6 +40,15 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
   const sendAfterStop = useRef(false);
   const starting = useRef(false);
   const gone = useRef(false);
+
+  useEffect(() => {
+    const fill = (e: Event) => {
+      setText((e as CustomEvent<string>).detail);
+      box.current?.focus();
+    };
+    window.addEventListener(FILL_EVENT, fill);
+    return () => window.removeEventListener(FILL_EVENT, fill);
+  }, []);
 
   // Leaving the page must switch the microphone off.
   useEffect(() => {
@@ -339,6 +351,7 @@ export default function Composer({ busy, waiting }: { busy: boolean; waiting: bo
           {text.length >= MAX_MESSAGE_LENGTH && " — that is the longest message allowed"}
         </span>
       )}
+      <p className="muted count ai-line">Free AI: Google may use what you send to improve its products. Don’t send sensitive information.</p>
     </form>
     </>
   );
