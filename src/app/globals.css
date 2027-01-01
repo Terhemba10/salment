@@ -258,6 +258,7 @@ button.link.danger { color: var(--danger); }
 .draft-editor label { display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
 .draft-editor textarea { resize: vertical; width: 100%; }
 .draft-editor p { margin: 0; }
+.draft-editor .button { display: inline-flex; } /* keeps the gap between icon and text, as on Copy */
 .quote-form { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
 .quote-form label { display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
 .quote-form fieldset { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }

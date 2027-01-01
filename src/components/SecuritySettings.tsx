@@ -5,7 +5,7 @@ import { KeyRound, MonitorX, ShieldCheck, ShieldOff } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { checkCode, verifiedFactors } from "@/lib/mfa";
 import { supabase } from "@/lib/supabase";
-import { authMessage, NO_CONNECTION } from "@/lib/write-rules";
+import { authMessage, isNetworkError, NO_CONNECTION } from "@/lib/write-rules";
 
 const codeOf = (form: HTMLFormElement) => String(new FormData(form).get("code")).replace(/\s/g, "");
 
@@ -30,7 +30,7 @@ function TwoFactor() {
 
   const load = useCallback(
     () =>
-      verifiedFactors().then(setFactors, () => setProblem("Two-factor sign-in could not be checked. Reload the page to try again.")),
+      verifiedFactors().then(setFactors, (error) => setProblem(isNetworkError(error) ? NO_CONNECTION : "Two-factor sign-in could not be checked. Reload the page to try again.")),
     [],
   );
   useEffect(() => void load(), [load]);
@@ -234,7 +234,7 @@ export default function SecuritySettings() {
         <button
           onClick={async () => {
             const { error } = await supabase.auth.signOut({ scope: "others" });
-            setOthers(error ? "That did not work. Try again." : "Your other devices are signed out.");
+            setOthers(error ? (isNetworkError(error) ? NO_CONNECTION : "That did not work. Try again.") : "Your other devices are signed out.");
           }}
         >
           <MonitorX aria-hidden />
