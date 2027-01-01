@@ -142,6 +142,7 @@ button.link.name { justify-content: flex-start; gap: 10px; }
 :root[data-theme="dark"] .badge[data-stage="4"] { --tone: #86d9a2; --tone-bg: #15351f; }
 :root[data-theme="dark"] .badge[data-stage="5"] { --tone: #ffaaa3; --tone-bg: #411f20; }
 .csv ul { margin: 6px 0; }
+.csv .button { display: inline-flex; } /* keeps the gap between icon and word, as on Export */
 .board { display: flex; gap: 12px; overflow-x: auto; align-items: flex-start; padding-bottom: 8px; }
 .column { flex: 0 0 230px; border-top: 3px solid var(--line); padding: 10px 0 0; display: flex; flex-direction: column; gap: 8px; }
 .column h2, .column p { margin: 0; }
@@ -424,3 +425,12 @@ tr.total td { font-weight: 700; border-top: 2px solid var(--line); }
 .answer p { margin: 0 0 6px; }
 .answer ul { margin: 0 0 10px; padding-left: 18px; }
 .ai-line { margin: 0; text-align: center; }
+
+/* Email addresses and phone numbers stay on one line; what does not fit scrolls sideways. */
+[data-kind="contact"] .detail { white-space: nowrap; overflow-wrap: normal; }
+@media (min-width: 721px) {
+  [data-kind="contact"] td[data-label="Deals"] { min-width: 15rem; } /* or scrolling leaves it one word wide */
+}
+@media (max-width: 720px) {
+  .table-wrap[data-kind="contact"] td:is([data-label="Email"], [data-label="Phone"]) { overflow-x: auto; }
+}
