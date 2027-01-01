@@ -5,6 +5,7 @@ import { KeyRound, MonitorX, ShieldCheck, ShieldOff } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { checkCode, verifiedFactors } from "@/lib/mfa";
 import { supabase } from "@/lib/supabase";
+import { authMessage, NO_CONNECTION } from "@/lib/write-rules";
 
 const codeOf = (form: HTMLFormElement) => String(new FormData(form).get("code")).replace(/\s/g, "");
 
@@ -47,7 +48,7 @@ function TwoFactor() {
     const { data: list } = await supabase.auth.mfa.listFactors();
     for (const f of list?.all ?? []) if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
     const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Authenticator ${new Date().toISOString()}` });
-    if (error) setProblem(error.message);
+    if (error) setProblem(authMessage(error));
     else setSetup({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
     setBusy(false);
   }
@@ -63,11 +64,15 @@ function TwoFactor() {
     if (!setup) return;
     start();
     setBusy(true);
-    if (await checkCode([setup.id], codeOf(e.currentTarget))) {
-      setNotice(factors?.length ? "Backup authenticator added." : "Two-factor sign-in is on. Add a backup authenticator in case you lose this one.");
-      setSetup(null);
-      await load();
-    } else setProblem("That code is wrong or has expired. Try the one showing now.");
+    try {
+      if (await checkCode([setup.id], codeOf(e.currentTarget))) {
+        setNotice(factors?.length ? "Backup authenticator added." : "Two-factor sign-in is on. Add a backup authenticator in case you lose this one.");
+        setSetup(null);
+        await load();
+      } else setProblem("That code is wrong or has expired. Try the one showing now.");
+    } catch {
+      setProblem(NO_CONNECTION);
+    }
     setBusy(false);
   }
 
@@ -76,12 +81,20 @@ function TwoFactor() {
     if (!factors) return;
     setProblem("");
     setBusy(true);
-    if (!(await checkCode(factors.map((f) => f.id), codeOf(e.currentTarget)))) setProblem("That code is wrong or has expired. Try the one showing now.");
+    let good: boolean;
+    try {
+      good = await checkCode(factors.map((f) => f.id), codeOf(e.currentTarget));
+    } catch {
+      setProblem(NO_CONNECTION);
+      setBusy(false);
+      return;
+    }
+    if (!good) setProblem("That code is wrong or has expired. Try the one showing now.");
     else {
       let failed = "";
       for (const f of factors) {
         const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
-        if (error) failed = error.message;
+        if (error) failed = authMessage(error);
       }
       await supabase.auth.refreshSession();
       await load();
@@ -189,7 +202,7 @@ export default function SecuritySettings() {
     if (next !== String(form.get("confirm"))) return setPassword({ message: "The two passwords do not match.", bad: true });
     const { error } = await supabase.auth.updateUser({ password: next });
     if (!error) element.reset();
-    setPassword(error ? { message: error.message, bad: true } : { message: "Your password was changed.", bad: false });
+    setPassword(error ? { message: authMessage(error), bad: true } : { message: "Your password was changed.", bad: false });
   }
 
   return (

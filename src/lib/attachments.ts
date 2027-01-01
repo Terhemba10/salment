@@ -104,8 +104,8 @@ export async function transcribe(note: Attachment): Promise<string> {
       body: JSON.stringify({ data: note.data }),
       signal: AbortSignal.timeout(45_000),
     });
-  } catch {
-    throw new Error(failed);
+  } catch (e) {
+    throw new Error(e instanceof TypeError ? `You seem to be offline. ${failed}` : failed);
   }
   const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
   if (!res.ok || typeof body.text !== "string") throw new Error(body.error || failed);

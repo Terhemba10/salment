@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { continueAsGuest, setRecovering, useAccount } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
+import { authMessage, isNetworkError, NO_CONNECTION } from "@/lib/write-rules";
 import ThemeSwitch from "./ThemeSwitch";
 
 type Mode = "signin" | "signup" | "forgot" | "new";
@@ -47,14 +48,14 @@ export default function AuthScreen() {
     setNotice("");
     if (mode === "new") {
       const { error } = await supabase.auth.updateUser({ password });
-      if (error) setProblem(error.message);
+      if (error) setProblem(authMessage(error));
       else {
         setRecovering(false);
         router.push("/");
       }
     } else if (mode === "forgot") {
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: back });
-      if (error) setProblem(error.message);
+      if (error) setProblem(authMessage(error));
       else setNotice("If that email has an account, a reset link is on its way. Open it to choose a new password.");
     } else {
       const { data, error } =
@@ -62,7 +63,7 @@ export default function AuthScreen() {
           ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo: back } })
           : await supabase.auth.signInWithPassword({ email, password });
       if (error?.code === "email_not_confirmed") setPending(email);
-      else if (error) setProblem(error.message);
+      else if (error) setProblem(authMessage(error));
       else if (!data.session) setPending(email);
       else if (path === "/account") router.push("/");
     }
@@ -76,7 +77,7 @@ export default function AuthScreen() {
     setProblem("");
     setNotice("");
     const { error } = await supabase.auth.verifyOtp({ email: pending, token, type: "email" });
-    if (error) setProblem("That code is wrong or has expired. Check it, or send a new email.");
+    if (error) setProblem(isNetworkError(error) ? NO_CONNECTION : "That code is wrong or has expired. Check it, or send a new email.");
     else if (path === "/account") router.push("/");
     setBusy(false);
   }
@@ -86,7 +87,7 @@ export default function AuthScreen() {
     setProblem("");
     setNotice("");
     const { error } = await supabase.auth.resend({ type: "signup", email: pending, options: { emailRedirectTo: `${location.origin}/account` } });
-    if (error) setProblem(error.message);
+    if (error) setProblem(authMessage(error));
     else setNotice("We sent a new email.");
     setBusy(false);
   }

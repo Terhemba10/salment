@@ -4,6 +4,17 @@ import { Data, EXTRA_KINDS } from "./types";
 export const OFFLINE = "You’re offline. You can look at your records, but not change them.";
 const OFFLINE_GUEST = "You’re offline. You can still add, edit and delete records, because they are saved in this browser. The agent needs the internet.";
 
+export const NO_CONNECTION = "The server could not be reached. Check your internet connection and try again.";
+
+/** True when a request never reached the server. Each browser words this differently. */
+export function isNetworkError(error: unknown): boolean {
+  const e = error as { name?: string; message?: string } | null;
+  return e?.name === "AuthRetryableFetchError" || /failed to fetch|fetch failed|load failed|networkerror/i.test(e?.message ?? "");
+}
+
+/** A sign-in or security error in words a visitor can act on. */
+export const authMessage = (error: { name?: string; message: string }) => (isNetworkError(error) ? NO_CONNECTION : error.message);
+
 /** Only an account needs the internet to change records: a guest's are kept in the browser. */
 export const readOnly = (userId: string, offline: boolean) => !!userId && offline;
 export const offlineNotice = (userId: string) => (userId ? OFFLINE : OFFLINE_GUEST);

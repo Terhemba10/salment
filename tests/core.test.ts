@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runTool, type Proposal } from "../src/lib/agent-tools";
 import { parseChatRequest } from "../src/lib/chat-request";
@@ -15,7 +16,7 @@ import writeXlsx from "write-excel-file/node";
 import { tasksIn } from "../src/lib/tasks";
 import { lowStock, productsIn } from "../src/lib/products";
 import { pageOf } from "../src/lib/paging";
-import { failureReason, OFFLINE, offlineNotice, refusal } from "../src/lib/write-rules";
+import { authMessage, failureReason, isNetworkError, NO_CONNECTION, OFFLINE, offlineNotice, refusal } from "../src/lib/write-rules";
 import { customerDeleteWarning, retireNumbers } from "../src/lib/data";
 import { numberProblem } from "../src/lib/invoices";
 import { phoneError } from "../src/lib/phone";
@@ -648,4 +649,25 @@ test("a refused change says why", () => {
   assert.ok(refusal({ loaded: true, userId: "anna", offline: false, extras: false }, task).includes("database needs an update"));
   assert.ok(failureReason({ code: "23514" }).includes("too large"));
   assert.ok(failureReason(new TypeError("fetch failed")).includes("connection"));
+});
+
+test("every page is kept for offline use", () => {
+  const listed = readFileSync("public/sw.js", "utf8").match(/const PAGES = (\[[^\]]*\]);/)![1];
+  const pages = (readdirSync("src/app", { recursive: true }) as string[])
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => /(^|\/)page\.tsx$/.test(file))
+    .map((file) => `/${file.replace(/\/?page\.tsx$/, "")}`);
+  assert.deepEqual((JSON.parse(listed) as string[]).sort(), pages.sort());
+});
+
+test("the search box cannot be squeezed to nothing on a phone", () => {
+  assert.match(readFileSync("src/app/globals.css", "utf8"), /^\.search \{ flex: 1 1 200px;/m);
+});
+
+test("sign-in errors say when the internet is the problem", () => {
+  for (const message of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource.", "fetch failed"])
+    assert.equal(authMessage({ name: "TypeError", message }), NO_CONNECTION);
+  assert.equal(authMessage({ name: "AuthRetryableFetchError", message: "{}" }), NO_CONNECTION);
+  assert.equal(authMessage({ name: "AuthApiError", message: "Invalid login credentials" }), "Invalid login credentials");
+  assert.ok(!isNetworkError(null));
 });

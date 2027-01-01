@@ -81,7 +81,7 @@ async function saveChat() {
 
 export async function listChats(): Promise<SavedChat[]> {
   const { data, error } = await supabase.from("chats").select("id,title,updated_at").order("updated_at", { ascending: false }).limit(100);
-  if (error) throw new Error("Your history could not be loaded. Please try again.");
+  if (error) throw new Error("Your history could not be loaded. Check your internet connection and try again.");
   return data;
 }
 
@@ -90,7 +90,7 @@ export async function openChat(id: string) {
   const mine = ++session;
   const { data, error } = await supabase.from("chats").select("items,contents").eq("id", id).single();
   if (mine !== session) return;
-  if (error) throw new Error("That chat could not be opened. Please try again.");
+  if (error) throw new Error("That chat could not be opened. Check your internet connection and try again.");
   chatId = id;
   contents = data.contents as Content[];
   set({ ...empty, items: data.items as Item[] });

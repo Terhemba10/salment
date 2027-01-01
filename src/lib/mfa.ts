@@ -1,5 +1,6 @@
 // Two-factor sign-in with an authenticator app (Supabase TOTP).
 import { supabase } from "./supabase";
+import { isNetworkError } from "./write-rules";
 
 export async function verifiedFactors() {
   const { data, error } = await supabase.auth.mfa.listFactors();
@@ -7,11 +8,13 @@ export async function verifiedFactors() {
   return data.totp;
 }
 
-/** True if the code is current for any of the authenticators. A backup works as well as the first. */
+/** True if the code is current for any of the authenticators. A backup works as well as the first.
+ *  Throws when the server cannot be reached, so that a good code is not called wrong. */
 export async function checkCode(factorIds: string[], code: string): Promise<boolean> {
   for (const factorId of factorIds) {
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
     if (!error) return true;
+    if (isNetworkError(error)) throw error;
   }
   return false;
 }

@@ -1,7 +1,7 @@
 // Lets the installed app open without internet. It keeps only the app's own pages and files,
 // never anything from /api or the database, so no one's records are held here.
 const CACHE = "salment-v1";
-const PAGES = ["/", "/search", "/today", "/tasks", "/deals", "/customers", "/contacts", "/products", "/invoices", "/invoice", "/expenses", "/reports", "/account", "/quote", "/agent"];
+const PAGES = ["/", "/search", "/today", "/tasks", "/deals", "/customers", "/contacts", "/products", "/invoices", "/invoice", "/expenses", "/reports", "/account", "/quote", "/agent", "/draft"];
 
 async function fill() {
   const cache = await caches.open(CACHE);
